@@ -589,11 +589,11 @@ const handleIngest = async (row: RagFileEntry) => {
     fetchData()
     // 跳转入口: 技能中心-编排 Job 页查看运行详情(断点续跑/降级观测)
     ElMessageBox.confirm(
-      `已提交入库编排(运行ID: ${res.job_run_id.slice(0, 8)}…), 是否前往技能中心查看运行详情？`,
+      `已提交入库编排(运行ID: ${res.job_run_id.slice(0, 8)}…), 是否前往智能体监测查看运行详情？`,
       '解析入库',
       { type: 'success', confirmButtonText: '查看详情', cancelButtonText: '留在本页' }
     ).then(() => {
-      router.push({ path: '/agent/skills', query: { tab: 'jobs', run: res.job_run_id } })
+      router.push({ path: '/agent/monitor', query: { tab: 'jobs', run: res.job_run_id } })
     }).catch(() => {})
   } catch (error) {
     // 取消确认正常静默; 真实请求失败提示后端错误信息

@@ -1,7 +1,7 @@
 name: codebiu
 description: CodeBiu 客户端（手机 / PC 桌面同构，统一手机尺寸界面）
 publish_to: "none"
-version: 0.1.0
+version: 0.1.0+2
 
 environment:
   sdk: ^3.9.0
@@ -18,6 +18,10 @@ dependencies:
   shared_preferences: ^2.3.3
   # 知识库文档上传需要系统文件选择器（白名单已登记：doc/dev/01-开发指南.md）
   file_picker: ^13.3.2
+  package_info_plus: ^10.2.2
+  path_provider: ^2.1.6
+  open_filex: ^5.0.0
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

@@ -5,7 +5,9 @@ import '../modules/agent/api/agent_service.dart';
 import '../modules/ai/api/ai_service.dart';
 import '../modules/authorization/api/auth_service.dart';
 import '../modules/authorization/session.dart';
+import '../modules/life/api/life_service.dart';
 import '../modules/rag/api/rag_service.dart';
+import '../modules/update/update_service.dart';
 import 'services/api_error.dart';
 import 'services/auth_interceptor.dart';
 import 'settings.dart';
@@ -28,6 +30,8 @@ class AppCore {
   late final AiService ai;
   late final RagService rag;
   late final AgentService agent;
+  late final LifeService life;
+  late final UpdateService update;
 
   static Future<AppCore> create() async {
     final prefs = await SharedPreferences.getInstance();
@@ -53,6 +57,9 @@ class AppCore {
     ai = AiService(dio);
     rag = RagService(dio);
     agent = AgentService(dio);
+    life = LifeService(dio);
+    // 应用更新走独立 Dio(公开静态资源, 不经鉴权拦截器)
+    update = UpdateService();
   }
 
   /// 修改服务器地址（设置页）

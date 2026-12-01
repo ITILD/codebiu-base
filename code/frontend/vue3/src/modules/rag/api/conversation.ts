@@ -96,14 +96,16 @@ export const deleteConversation = (conversationId: string) => {
  * 获取对话消息列表
  * @param conversationId 对话ID
  * @param params 分页参数
+ * @param order 排序方向: "desc"=最新在前(聊天页取最近一页再向上翻), "asc"=最早在前
  */
 export const listConversationMessages = (
   conversationId: string,
-  params: PaginationParams
+  params: PaginationParams,
+  order: 'asc' | 'desc' = 'desc'
 ) => {
   return http_base_server.get<PaginationResponse<ChatMessage>>(
     `/rag/conversations/${conversationId}/messages`,
-    { params }
+    { params: { ...params, order } }
   );
 };
 

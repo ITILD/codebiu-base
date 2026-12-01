@@ -30,20 +30,29 @@ class ChatMessageDao:
         conversation_id: str,
         offset: int = 0,
         limit: int = 1000,
+        order: str = "asc",
         session: AsyncSession | None = None,
     ) -> list[ChatMessage]:
-        """按对话ID查询消息列表(按创建时间升序)
+        """按对话ID查询消息列表(默认按创建时间升序, order="desc" 时取最新在前)
+
+        desc 用于聊天页"取最近一页再向上翻页"的展示分页: page=1 即最近 N 条
 
         :param conversation_id: 对话ID
         :param offset: 偏移量
         :param limit: 单页数量上限
+        :param order: 排序方向("asc" | "desc")
         :param session: 可选数据库会话
         :return: 消息列表
         """
+        order_col = (
+            ChatMessage.created_at.desc()
+            if order == "desc"
+            else ChatMessage.created_at.asc()
+        )
         statement = (
             select(ChatMessage)
             .where(ChatMessage.conversation_id == conversation_id)
-            .order_by(ChatMessage.created_at.asc())
+            .order_by(order_col)
             .offset(offset)
             .limit(limit)
         )

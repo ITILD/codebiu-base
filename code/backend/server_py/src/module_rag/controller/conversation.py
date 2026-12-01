@@ -1,6 +1,7 @@
 """知识库模块 conversation 接口层: 参数校验并调度 service"""
 
-from fastapi import APIRouter, status, Depends
+from fastapi import APIRouter, status, Depends, Query
+from typing import Literal
 from common.utils.fastapi_ex.exceptions import ForbiddenError, NotFoundError
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from pydantic import field_validator
@@ -118,13 +119,14 @@ class ChatMessagePaginationParams(PaginationParams):
 async def list_messages(
     conversation_id: str,
     pagination: ChatMessagePaginationParams = Depends(),
+    order: Literal["asc", "desc"] = Query("asc", description="asc=最早在前; desc=最新在前(聊天页取最近一页)"),
     current_user_id: str = Depends(get_current_user_id),
     service: ConversationService = Depends(get_conversation_service),
     message_service: ChatMessageService = Depends(get_chat_message_service),
 ):
     """获取指定对话的聊天消息列表(仅属主/全局管理员)"""
     await _get_owned_conversation(conversation_id, current_user_id, service)
-    return await message_service.list_by_conversation(conversation_id, pagination)
+    return await message_service.list_by_conversation(conversation_id, pagination, order)
 
 
 # 注：流式聊天接口(SSE)已迁移至 module_rag.controller.rag_chat

@@ -44,6 +44,18 @@
             <span v-ellipsis truncate>{{ currentConversation.title || '新对话' }}</span>
           </h2>
           <span v-else flex-1 min-w-0 text-sm font-medium text-note>{{ t('asst_nav_chat') }}</span>
+
+          <!-- 新建会话: 无边框胶囊按钮, 始终可见(侧栏收起时也能新建); 窄屏只留图标 -->
+          <button
+            shrink-0 flex items-center gap-1 rounded-full px-2.5 py-1.5
+            border-none bg-transparent text-sm text-note-sub cursor-pointer
+            transition hover:bg-note-tint hover:text-note-green
+            title="新建会话"
+            @click="handleCreateConversation"
+          >
+            <el-icon :size="16"><EditPen /></el-icon>
+            <span class="hidden sm:inline">新建会话</span>
+          </button>
         </div>
       </header>
 
@@ -85,7 +97,7 @@
         </template>
       </ChatMessageList>
 
-      <!-- 输入区: 悬浮卡片式输入框(知识库/思考模式与输入同行) -->
+      <!-- 输入区: 悬浮卡片式输入框(工具栏桌面端与输入同行, 窄屏独占一行避免挤压) -->
       <div px-3 md:px-4 pb-3 md:pb-4>
         <div max-w-3xl mx-auto>
           <!-- 禁用知识库时附件不可用(附件需入库才能被检索) -->
@@ -512,7 +524,7 @@ const normalizeBlocks = (
   return { blocks, interactions }
 }
 
-/** 历史消息归一化(倒序接口转正序展示, blocks 归一化 + 交互卡片重建) */
+/** 历史消息归一化(desc 接口返回最新在前, 反转回时间正序展示, blocks 归一化 + 交互卡片重建) */
 const normalizeHistoryMessages = (items: ChatMessage[]): ChatMessage[] =>
   [...items].reverse().map((msg) => {
     if (msg.role !== 'assistant') return msg
@@ -570,7 +582,7 @@ const selectConversation = async (conversationId: string) => {
       selectedProjectIds.value = conv.project_ids
       stripPersonalKb()
     }
-    // 历史消息(倒序接口按时间正序展示, blocks 归一化 + 交互卡片重建)
+    // 历史消息(desc 接口 page=1 即最近 N 条, 反转回正序展示; blocks 归一化 + 交互卡片重建)
     messagePage.value = 1
     hasMoreMessages.value = res.total > MESSAGE_PAGE_SIZE
     messages.value = normalizeHistoryMessages(res.items)
@@ -580,7 +592,7 @@ const selectConversation = async (conversationId: string) => {
   }
 }
 
-/** 触顶加载更早的历史消息(倒序接口取上一页正序 prepend, 视口位置由列表组件锚定) */
+/** 触顶加载更早的历史消息(desc 接口取上一页(更早的 N 条), 正序 prepend; 视口位置由列表组件锚定) */
 const handleLoadMoreMessages = async () => {
   const conversationId = currentConversationId.value
   if (!conversationId || loadingOlderMessages.value || !hasMoreMessages.value) {

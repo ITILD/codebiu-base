@@ -93,7 +93,7 @@
       <template #header>
         <span font-semibold>描述列表 Descriptions</span>
       </template>
-      <el-descriptions :column="3" border>
+      <el-descriptions :column="isMd ? 3 : 1" border>
         <el-descriptions-item label="主题">{{ theme.name }}</el-descriptions-item>
         <el-descriptions-item label="主色">
           <el-tag size="small">{{ theme.colors[0] }}</el-tag>
@@ -151,6 +151,10 @@
 <script setup lang="ts">
 // 主题化组件展示: 同一套常用组件, 依据传入主题换肤, 供跨主题对比选型
 import type { PlaygroundTheme } from './themes'
+import { useResponsive } from '@/common/composables/useResponsive'
+
+// 手机档描述列表收为单列
+const { isMd } = useResponsive()
 
 /** 当前展示的主题 */
 defineProps<{ theme: PlaygroundTheme }>()

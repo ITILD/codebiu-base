@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../../common/app_core.dart';
@@ -8,6 +9,8 @@ import '../../../common/settings.dart';
 import '../../authorization/providers/auth_provider.dart';
 import '../../ai/providers/chat_provider.dart';
 import '../../ai/pages/model_picker_page.dart';
+import '../../update/update_provider.dart';
+import '../../update/update_sheet.dart';
 
 /// 设置页：服务器连接 / AI 助手 / 外观 / 会话
 class SettingsPage extends StatefulWidget {
@@ -27,6 +30,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _server = TextEditingController(text: core.settings.baseUrl);
+    _loadVersion();
   }
 
   String _normalize(String raw) {
@@ -292,17 +296,67 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 14),
 
           _sectionTitle(context, '关于'),
-          const Card(
-            child: ListTile(
-              leading: Icon(Icons.info_outline_rounded, size: 20),
-              title: Text('版本', style: TextStyle(fontSize: 13.5)),
-              trailing: Text('CodeBiu Client 0.1.0',
-                  style: TextStyle(fontSize: 12.5)),
+          Card(
+            child: Column(
+              children: [
+                // 当前安装版本(来自 package_info_plus, 随构建注入)
+                ListTile(
+                  leading: const Icon(Icons.info_outline_rounded, size: 20),
+                  title: const Text('版本', style: TextStyle(fontSize: 13.5)),
+                  trailing: Text(_versionLabel ?? 'CodeBiu Client',
+                      style: const TextStyle(fontSize: 12.5)),
+                ),
+                const Divider(height: 1, indent: 52, endIndent: 14),
+                // 手动检查更新: 点击拉取 /download/app/latest.json 并对比版本
+                ListTile(
+                  leading: const Icon(Icons.system_update_alt_rounded, size: 20),
+                  title: const Text('检查更新',
+                      style: TextStyle(fontSize: 13.5)),
+                  trailing: _checkingUpdate
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.chevron_right_rounded,
+                          size: 18, color: Colors.grey),
+                  onTap: _checkingUpdate ? null : _manualCheckUpdate,
+                ),
+              ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  String? _versionLabel;
+  bool _checkingUpdate = false;
+
+  Future<void> _loadVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (!mounted) return;
+      setState(() => _versionLabel = 'v${info.version} (${info.buildNumber})');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _versionLabel = 'CodeBiu Client');
+    }
+  }
+
+  Future<void> _manualCheckUpdate() async {
+    setState(() => _checkingUpdate = true);
+    final p = context.read<UpdateProvider>();
+    final hasUpdate = await p.check();
+    if (!mounted) return;
+    setState(() => _checkingUpdate = false);
+    if (hasUpdate) {
+      p.markPrompted();
+      await showAppUpdateSheet(context);
+    } else if (p.status == UpdateStatus.upToDate) {
+      _toast('已是最新版本');
+    } else {
+      _toast(p.error ?? '检查失败');
+    }
   }
 
   Widget _sectionTitle(BuildContext context, String text) {

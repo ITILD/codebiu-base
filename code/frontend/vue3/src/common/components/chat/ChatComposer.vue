@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// 聊天输入区(单行紧凑布局): [+] 上传 | 自适应 textarea | 工具栏(页面注入) | 发送/语音合并按钮
-// 附件(临时文件): 最左 + 号多选 → chips 展示解析状态(解析中/已就绪/失败/已截断), 逻辑由页面处理
-// 发送/语音合并: 默认发送; 右侧小下拉切换语音输入, 切换后主按钮变为麦克风(流式 ASR 实时转文字)
+// 聊天输入区(主流 AI 问答布局): 上方输入框, 下方工具栏
+//   桌面: [textarea] / [+ 附件][页面工具栏(智能体/知识库/联网)] ...... [语音切换][发送]
+//   手机: 同上, 但隐藏发送按钮(回车发送), 右侧为「语音/键盘」切换
+// 语音模式: 输入框替换为麦克风面板(点击开始/停止, 流式 ASR 实时转文字填入输入框)
 import {
-  Promotion, VideoPause, Plus, CaretBottom, Check,
-  Loading, Document, CircleCloseFilled, Microphone,
+  Promotion, VideoPause, Plus, Loading, Document, CircleCloseFilled, Microphone,
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import type { ChatAttachment } from '@/common/types/chat'
@@ -27,7 +27,7 @@ interface Props {
   accept?: string
   /** 附件选择是否禁用 */
   attachmentDisabled?: boolean
-  /** 是否启用语音输入(发送按钮右侧下拉可切换, 流式 ASR 实时转文字填入输入框) */
+  /** 是否启用语音输入(右下角显示 语音/键盘 切换) */
   voiceInput?: boolean
   /** 输入为空时的浅色轮播提示(3 秒一轮渐显渐隐); 传空数组则不显示 */
   tips?: string[]
@@ -59,7 +59,7 @@ const canSend = computed(
   () => !!props.modelValue.trim() && !props.isSending && !props.disabled,
 )
 
-/** Enter 发送, Shift+Enter 换行 */
+/** Enter 发送, Shift+Enter 换行(手机软键盘的发送键同样触发 Enter) */
 const onKeydown = (e: Event | KeyboardEvent) => {
   const ke = e as KeyboardEvent
   if (ke.key === 'Enter' && !ke.shiftKey && !ke.isComposing) {
@@ -87,7 +87,7 @@ const onFilesChange = (e: Event) => {
   input.value = ''
 }
 
-// ===== 语音输入(流式 ASR): 开始时记下输入框已有内容, 识别文本实时追加在其后 =====
+// ===== 语音输入(流式 ASR): 语音模式下点击麦克风开始/停止, 文本实时填入输入框 =====
 let voiceBaseText = ''
 const { recording: voiceRecording, start: startVoice, stop: stopVoice } = useVoiceInput({
   // 中间结果: 整体替换当前段(实时观感)
@@ -102,7 +102,7 @@ const { recording: voiceRecording, start: startVoice, stop: stopVoice } = useVoi
   onError: (m) => ElMessage.error(m),
 })
 
-/** 切换语音输入: 未录音→开始(记录输入框基线文本); 录音中→停止 */
+/** 麦克风点击: 未录音→开始(记录输入框基线文本); 录音中→停止 */
 const toggleVoice = () => {
   if (voiceRecording.value) {
     stopVoice()
@@ -113,30 +113,14 @@ const toggleVoice = () => {
   startVoice()
 }
 
-// ===== 发送/语音合并按钮: 默认发送, 小下拉切换语音模式 =====
-type SendMode = 'text' | 'voice'
-const sendMode = ref<SendMode>('text')
-
-/** 下拉切换输入方式(语音模式时主按钮变为麦克风) */
-const setSendMode = (mode: string | number | object) => {
-  sendMode.value = mode as SendMode
+/** 语音/键盘 模式切换(切换时若在录音先停止) */
+const voiceMode = ref(false)
+const toggleVoiceMode = () => {
+  if (voiceRecording.value) stopVoice()
+  voiceMode.value = !voiceMode.value
 }
 
-/** 主按钮点击: 文本模式→发送; 语音模式→开始/停止录音 */
-const onMainClick = () => {
-  if (sendMode.value === 'voice') toggleVoice()
-  else handleSend()
-}
-
-/** 占位提示: 语音模式给出引导文案(输入框有内容时恢复原占位) */
-const shownPlaceholder = computed(() => {
-  if (sendMode.value === 'voice' && !props.modelValue) {
-    return voiceRecording.value ? '正在聆听，说话即实时转文字…' : '点击右侧麦克风，说话实时转文字'
-  }
-  return props.placeholder
-})
-
-// ===== 浅色轮播提示: 输入为空时每 3 秒切换一条, 渐显渐隐(替代静态快捷键文案) =====
+// ===== 浅色轮播提示: 输入为空时每 3 秒切换一条, 渐显渐隐 =====
 const tipsList = computed(() => (props.tips ?? []).filter(Boolean))
 const tipIndex = ref(0)
 const tipVisible = ref(true)
@@ -148,11 +132,11 @@ const showTips = computed(
     tipsList.value.length > 0 &&
     !props.modelValue &&
     !props.disabled &&
-    sendMode.value === 'text' &&
+    !voiceMode.value &&
     !voiceRecording.value,
 )
 /** 轮播提示可见时清空原生 placeholder, 避免两层灰字重叠 */
-const effectivePlaceholder = computed(() => (showTips.value ? '' : shownPlaceholder.value))
+const effectivePlaceholder = computed(() => (showTips.value ? '' : props.placeholder))
 
 let tipTimer: ReturnType<typeof setInterval> | undefined
 let tipFadeTimer: ReturnType<typeof setTimeout> | undefined
@@ -188,15 +172,10 @@ watch(
   },
 )
 
-// ===== 多行检测: 文字到达按钮区域(需要换行)时, 按键自动下移一行 =====
-const inputRef = ref<{ textarea?: HTMLTextAreaElement } | null>(null)
-const mirrorRef = ref<HTMLElement | null>(null)
-const isMultiline = ref(false)
-// 行布局下的可用输入宽度缓存(避免两种布局间来回抖动)
-let rowAvail = 0
-
 // ===== 高度自适应: 手动计算, 不用 EP autosize =====
 // autosize 在挂载时测量, 早于 scoped 样式注入(padding 未生效), 会漏算上下 padding 导致空内容就溢出出滚动条
+const inputRef = ref<{ textarea?: HTMLTextAreaElement } | null>(null)
+
 const resizeInput = () => {
   const el = inputRef.value?.textarea
   if (!el) return
@@ -211,57 +190,37 @@ const resizeInput = () => {
   el.style.overflowY = h > maxH ? 'auto' : 'hidden'
 }
 
-/** 同步布局状态: 有显式换行或实测换行行数 > 1 → 按键下移 */
-const syncMultiline = () => {
-  const el = inputRef.value?.textarea
-  const mirror = mirrorRef.value
-  if (!el || !mirror) return
-  const cs = getComputedStyle(el)
-  const text = props.modelValue
-  // 行布局时刷新可用宽度缓存; 已下移时沿用缓存, 同一段文本状态保持稳定不抖动
-  if (!isMultiline.value) {
-    rowAvail = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
-  }
-  if (text.includes('\n')) {
-    isMultiline.value = true
-    return
-  }
-  if (rowAvail <= 0) return
-  // 隐藏镜像元素按行布局宽度实测换行行数(与浏览器实际渲染一致)
-  mirror.style.width = `${rowAvail}px`
-  mirror.style.fontFamily = cs.fontFamily
-  mirror.style.fontSize = cs.fontSize
-  mirror.style.fontWeight = cs.fontWeight
-  mirror.style.fontStyle = cs.fontStyle
-  mirror.style.letterSpacing = cs.letterSpacing
-  mirror.textContent = text
-  const lh = parseFloat(cs.lineHeight) || 24
-  isMultiline.value = mirror.offsetHeight / lh > 1.5
-}
-
 watch(
   () => props.modelValue,
-  () => nextTick(() => {
-    resizeInput()
-    syncMultiline()
-  }),
+  () => nextTick(resizeInput),
   { immediate: true },
 )
+
+/** 手机软键盘回车键显示为"发送" */
+const applyEnterHint = () => {
+  const el = inputRef.value?.textarea
+  if (el) el.setAttribute('enterkeyhint', 'send')
+}
+
 onMounted(() => {
   resizeInput()
-  syncMultiline()
+  applyEnterHint()
   startTipRotation()
   // 尺寸变化时重新评估: 覆盖窗口缩放/样式延迟注入(此时 padding 生效会引起尺寸变化)等场景
   const el = inputRef.value?.textarea
   if (el && typeof ResizeObserver !== 'undefined') {
-    const ro = new ResizeObserver(() => {
-      resizeInput()
-      syncMultiline()
-    })
+    const ro = new ResizeObserver(resizeInput)
     ro.observe(el)
     // 组件卸载时销毁观察器(防泄漏)
     onUnmounted(() => ro.disconnect())
   }
+})
+// 语音模式切换回键盘时, 输入框重新渲染后同步高度与回车提示
+watch(voiceMode, async (v) => {
+  if (v) return
+  await nextTick()
+  resizeInput()
+  applyEnterHint()
 })
 // 轮播定时器随组件卸载清理
 onUnmounted(stopTipRotation)
@@ -290,90 +249,102 @@ onUnmounted(stopTipRotation)
         >×</button>
       </span>
     </div>
-    <!-- 单行布局: [+] 输入 | 工具栏 发送组; 文字换行时输入占满整行、按键下移一行(stacked 复合态样式在 scoped style) -->
-    <div class="cc-row flex items-center gap-1.5" :class="{ stacked: isMultiline }">
-      <!-- 上传临时文件(最左侧 + 号) -->
+
+    <!-- ===== 输入区(键盘模式) / 语音面板(语音模式) ===== -->
+    <div v-if="!voiceMode" class="cc-input-wrap relative">
+      <el-input
+        ref="inputRef"
+        :model-value="modelValue"
+        type="textarea"
+        :rows="1"
+        :placeholder="effectivePlaceholder"
+        :disabled="disabled"
+        resize="none"
+        @update:model-value="onInput"
+        @keydown="onKeydown"
+      />
+      <!-- 浅色轮播提示: 单行截断, 3 秒切换一条并渐显渐隐 -->
+      <div v-if="showTips" class="cc-tip" :class="{ 'is-hidden': !tipVisible }" aria-hidden="true">
+        {{ currentTip }}
+      </div>
+    </div>
+
+    <div v-else class="cc-voice-panel">
+      <button
+        class="cc-voice-orb"
+        :class="{ recording: voiceRecording }"
+        :disabled="isSending || disabled"
+        :title="voiceRecording ? '停止录音' : '开始说话'"
+        @click="toggleVoice"
+      >
+        <el-icon :size="26"><Microphone /></el-icon>
+      </button>
+      <p class="cc-voice-text" :class="{ placeholder: !modelValue }">
+        {{ modelValue || (voiceRecording ? '正在聆听，说话即实时转文字…' : '点击麦克风开始说话') }}
+      </p>
+      <p class="cc-voice-hint">说完后点右侧键盘图标继续编辑，回车发送</p>
+    </div>
+
+    <!-- ===== 底部工具栏: 附件 | 页面工具(智能体/知识库/联网) | 语音切换 | 发送 ===== -->
+    <div class="cc-bottom flex items-center gap-1">
+      <!-- 上传临时文件 -->
       <el-tooltip content="上传文件（自动存入个人问答知识库，解析后参与本次问答检索）" placement="top">
         <button
-          class="cc-plus flex items-center justify-center w-8 h-8 rounded-full border border-transparent bg-note-tint text-note-sub cursor-pointer note-transition hover:text-note shrink-0"
-          :class="{ 'opacity-50 cursor-not-allowed': attachmentDisabled }"
+          class="cc-icon-btn"
+          :class="{ 'is-disabled': attachmentDisabled }"
           :disabled="attachmentDisabled"
           @click="pickFiles"
         >
           <el-icon :size="16"><Plus /></el-icon>
         </button>
       </el-tooltip>
-      <div class="cc-input-wrap">
-        <el-input
-          ref="inputRef"
-          :model-value="modelValue"
-          type="textarea"
-          :rows="1"
-          :placeholder="effectivePlaceholder"
-          :disabled="disabled"
-          resize="none"
-          @update:model-value="onInput"
-          @keydown="onKeydown"
-        />
-        <!-- 浅色轮播提示: 单行截断, 3 秒切换一条并渐显渐隐 -->
-        <div v-if="showTips" class="cc-tip" :class="{ 'is-hidden': !tipVisible }" aria-hidden="true">
-          {{ currentTip }}
-        </div>
+
+      <!-- 页面注入的工具(智能体选择/知识库范围/联网开关) -->
+      <div class="cc-toolbar flex items-center gap-1 min-w-0 overflow-x-auto">
+        <slot name="toolbar">
+          <span v-if="hint" class="text-xs text-note-sub whitespace-nowrap">{{ hint }}</span>
+        </slot>
       </div>
-      <div class="cc-side flex items-center gap-1.5 shrink-0">
-        <div class="cc-toolbar flex items-center gap-1.5 min-w-0">
-          <slot name="toolbar">
-            <span v-if="hint" class="text-xs text-note-sub whitespace-nowrap">{{ hint }}</span>
-          </slot>
-        </div>
-        <!-- 停止生成(生成中) -->
-        <el-tooltip v-if="isSending" content="停止生成" placement="top">
-          <button class="cc-btn stop flex items-center justify-center w-9 h-9 rounded-full border border-transparent bg-note-card text-note-sub cursor-pointer note-transition shadow-[0_0_0_1px_var(--note-edge-soft,rgba(46,124,107,0.16))]" @click="handleStop">
-            <el-icon :size="16"><VideoPause /></el-icon>
-          </button>
-        </el-tooltip>
-        <!-- 发送/语音合并按钮: 默认发送, 右侧小下拉切换语音输入 -->
-        <div
-          v-else
-          class="cc-send-group"
-          :class="{ enabled: sendMode === 'text' && canSend, recording: voiceRecording, 'no-caret': !voiceInput }"
+
+      <div class="flex-1" />
+
+      <!-- 语音/键盘 切换 -->
+      <el-tooltip
+        v-if="voiceInput"
+        :content="voiceMode ? '切换为键盘输入' : '切换为语音输入'"
+        placement="top"
+      >
+        <button class="cc-icon-btn" @click="toggleVoiceMode">
+          <el-icon v-if="!voiceMode" :size="16"><Microphone /></el-icon>
+          <!-- 键盘图标: Element Plus 无内置, 内联 SVG -->
+          <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="6" width="19" height="12" rx="2.5" />
+            <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6" />
+          </svg>
+        </button>
+      </el-tooltip>
+
+      <!-- 停止生成(生成中) -->
+      <el-tooltip v-if="isSending" content="停止生成" placement="top">
+        <button class="cc-icon-btn stop" @click="handleStop">
+          <el-icon :size="16"><VideoPause /></el-icon>
+        </button>
+      </el-tooltip>
+      <!-- 发送(桌面显示; 手机端隐藏, 由回车发送) -->
+      <el-tooltip v-else content="发送（Enter）" placement="top">
+        <button
+          class="cc-send"
+          :class="{ enabled: canSend }"
+          :disabled="!canSend"
+          title="发送"
+          @click="handleSend"
         >
-          <button
-            class="cc-send-main flex items-center justify-center"
-            :disabled="sendMode === 'text' && !canSend"
-            :title="sendMode === 'voice'
-              ? (voiceRecording ? '停止语音输入（识别文本保留在输入框）' : '开始语音输入')
-              : '发送'"
-            @click="onMainClick"
-          >
-            <el-icon :size="16"><Microphone v-if="sendMode === 'voice'" /><Promotion v-else /></el-icon>
-          </button>
-          <el-dropdown v-if="voiceInput" trigger="click" @command="setSendMode">
-            <button class="cc-send-caret flex items-center justify-center" title="切换输入方式">
-              <el-icon :size="10"><CaretBottom /></el-icon>
-            </button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="text">
-                  <span class="cc-mode-item">
-                    <el-icon><Promotion /></el-icon>发送
-                    <el-icon v-if="sendMode === 'text'" class="cc-check"><Check /></el-icon>
-                  </span>
-                </el-dropdown-item>
-                <el-dropdown-item command="voice">
-                  <span class="cc-mode-item">
-                    <el-icon><Microphone /></el-icon>语音输入
-                    <el-icon v-if="sendMode === 'voice'" class="cc-check"><Check /></el-icon>
-                  </span>
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
-      </div>
+          <el-icon :size="16"><Promotion /></el-icon>
+        </button>
+      </el-tooltip>
     </div>
-    <!-- 行宽镜像(隐藏): 按行布局宽度实测文本换行行数, 决定按键是否下移 -->
-    <div ref="mirrorRef" class="cc-mirror absolute top-0 left-0 invisible pointer-events-none whitespace-pre-wrap break-words text-[0.95rem] leading-[24px]" aria-hidden="true"></div>
+
     <!-- 隐藏文件选择框(附件) -->
     <input ref="fileInputRef" type="file" class="hidden" multiple :accept="accept" @change="onFilesChange" />
   </div>
@@ -385,83 +356,123 @@ onUnmounted(stopTipRotation)
   animation: cc-spin 1s linear infinite;
 }
 
-/* 发送/语音合并按钮: 主按钮 + 小下拉拼成胶囊, 共用底色 */
-.cc-send-group {
-  display: flex;
-  align-items: stretch;
-  flex-shrink: 0;
+/* 底部工具栏行 */
+.cc-bottom {
+  margin-top: 2px;
+  overflow: hidden; /* 工具项过多时由 .cc-toolbar 内部横滑, 不撑破卡片 */
 }
 
-.cc-send-main,
-.cc-send-caret {
-  border: none;
+/* 圆形图标按钮(附件/语音切换/停止) */
+.cc-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
   background: var(--note-tint, #e7f3e9);
   color: var(--note-sub, #6b7f6e);
   cursor: pointer;
-  transition:
-    background-color 0.2s,
-    color 0.2s,
-    border-color 0.2s,
-    box-shadow 0.2s,
-    opacity 0.2s;
-  padding: 0;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+.cc-icon-btn:hover {
+  color: var(--note-green, #2e7c6b);
+  border-color: var(--note-border-green, #a9c9b1);
+}
+.cc-icon-btn.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.cc-icon-btn.stop {
+  border-color: var(--note-seal, #ad563e);
+  color: var(--note-seal, #ad563e);
+}
+.cc-icon-btn.stop:hover {
+  background: color-mix(in srgb, var(--note-seal, #ad563e) 12%, var(--note-card, #fff));
 }
 
-.cc-send-main {
-  width: 36px;
-  height: 36px;
-  border-radius: 999px 0 0 999px;
-}
-
-.cc-send-caret {
-  width: 18px;
-  height: 36px;
-  border-radius: 0 999px 999px 0;
-  /* 分隔线用显式 rgba: color-mix 的计算值会变成 color(srgb …), html2canvas 截图会抛错 */
-  border-left: 1px solid var(--note-border);
-}
-
-/* 可发送态下按钮为绿底白字: 分隔线取 25% 白, 与原来的 currentColor 混色观感一致 */
-.cc-send-group.enabled .cc-send-caret {
-  border-left-color: rgba(255, 255, 255, 0.25);
-}
-
-/* 未启用语音输入: 无小下拉, 主按钮为完整圆形 */
-.cc-send-group.no-caret .cc-send-main {
-  width: 36px;
+/* 发送按钮(桌面): 可发送时绿底白字 */
+.cc-send {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 30px;
+  flex-shrink: 0;
+  border: none;
   border-radius: 999px;
-}
-
-/* 可发送态: 绿底白字(下拉箭头同色, 形成整体胶囊) */
-.cc-send-group.enabled .cc-send-main,
-.cc-send-group.enabled .cc-send-caret {
-  background: var(--note-green, #6cbf8f);
-  color: #fff;
-  box-shadow: 0 2px 10px rgba(108, 191, 143, 0.4);
-}
-
-.cc-send-group.enabled .cc-send-main:hover {
-  opacity: 0.9;
-}
-
-/* 文本模式下不可发送: 灰化禁用 */
-.cc-send-main:disabled {
   background: var(--note-tint, #e7f3e9);
   color: var(--note-sub, #6b7f6e);
   cursor: not-allowed;
-  box-shadow: none;
+  transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.cc-send.enabled {
+  background: var(--note-green, #6cbf8f);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(108, 191, 143, 0.4);
+}
+.cc-send.enabled:hover {
+  opacity: 0.9;
 }
 
-/* 语音录音中: 红底白字 + 脉冲光圈提示(状态样式保留在 style) */
-.cc-send-group.recording .cc-send-main {
+/* 语音面板: 麦克风 + 实时转写文本 */
+.cc-voice-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 6px;
+}
+.cc-voice-orb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--note-border-green, #a9c9b1);
+  border-radius: 999px;
+  background: var(--note-tint, #e7f3e9);
+  color: var(--note-green, #2e7c6b);
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.cc-voice-orb:hover {
+  background: var(--el-bg-color, #fff);
+}
+.cc-voice-orb.recording {
   background: var(--el-color-danger, #f56c6c);
+  border-color: var(--el-color-danger, #f56c6c);
   color: #fff;
   animation: cc-voice-pulse 1.4s ease-out infinite;
+}
+.cc-voice-text {
+  margin: 0;
+  max-width: 100%;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--note-text, #2f3a33);
+  text-align: center;
+  word-break: break-word;
+  max-height: 4.5em;
+  overflow-y: auto;
+}
+.cc-voice-text.placeholder {
+  color: var(--note-sub, #6b7f6e);
+  opacity: 0.8;
+}
+.cc-voice-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--note-sub, #6b7f6e);
+  opacity: 0.7;
 }
 
 @keyframes cc-voice-pulse {
   0% { box-shadow: 0 0 0 0 rgba(245, 108, 108, 0.45); }
-  70% { box-shadow: 0 0 0 8px rgba(245, 108, 108, 0); }
+  70% { box-shadow: 0 0 0 10px rgba(245, 108, 108, 0); }
   100% { box-shadow: 0 0 0 0 rgba(245, 108, 108, 0); }
 }
 
@@ -470,12 +481,12 @@ onUnmounted(stopTipRotation)
   to { transform: rotate(360deg); }
 }
 
-/* 聚焦: 光晕环收拢变亮, 提示输入中(状态选择器, 保留在 style) */
+/* 聚焦: 光晕环收拢变亮, 提示输入中 */
 .cc-card:focus-within {
   box-shadow: 0 0 0 2px var(--note-edge-soft, rgba(46, 124, 107, 0.16)), 0 6px 20px -6px var(--note-glow, rgba(46, 124, 107, 0.16));
 }
 
-/* 聚焦时的淡渐变光晕: 几乎不可见的流动微光(伪元素 + 动画, 保留在 style) */
+/* 聚焦时的淡渐变光晕 */
 .cc-card::before {
   content: '';
   position: absolute;
@@ -501,7 +512,7 @@ onUnmounted(stopTipRotation)
   opacity: 1;
 }
 
-/* 光晕之上内容保持可交互(子元素选择器, 保留在 style) */
+/* 光晕之上内容保持可交互 */
 .cc-card > * {
   position: relative;
   z-index: 1;
@@ -512,20 +523,12 @@ onUnmounted(stopTipRotation)
   100% { background-position: -150% 0; }
 }
 
-/* 同行布局下输入容器占满剩余宽度(子元素选择器, 保留在 style) */
-.cc-row > .cc-input-wrap {
-  position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
+/* 输入容器占满整行 */
 .cc-input-wrap > .el-textarea {
-  flex: 1 1 auto;
-  min-width: 0;
+  width: 100%;
 }
 
-/* 浅色轮播提示: 覆盖在空输入框上, 单行截断, 3 秒切换并渐显渐隐 */
+/* 浅色轮播提示: 覆盖在空输入框上, 单行截断 */
 .cc-tip {
   position: absolute;
   left: 12px;
@@ -546,28 +549,7 @@ onUnmounted(stopTipRotation)
   opacity: 0;
 }
 
-/* 多行布局: 输入占满整行, 第二行 + 号居左、工具栏与发送组靠右铺开(动态态 + 子元素联动, 保留在 style) */
-.cc-row.stacked {
-  flex-wrap: wrap;
-}
-
-.cc-row.stacked > .cc-input-wrap {
-  order: 1;
-  flex-basis: 100%;
-}
-
-.cc-row.stacked > .cc-plus {
-  order: 2;
-}
-
-.cc-row.stacked > .cc-side {
-  order: 3;
-  flex: 1;
-  justify-content: space-between;
-}
-
-/* textarea 无边框融入卡片; 行高用整数像素, 避免自适应高度出现亚像素溢出(幻影滚动条) */
-/* 高度范围 1~6 行(24px 行高 + 上下 9px padding → 42px/162px), 实际高度由 JS 按内容设置 */
+/* textarea 无边框融入卡片; 行高用整数像素, 避免自适应高度出现亚像素溢出 */
 .cc-card :deep(.el-textarea__inner) {
   box-shadow: none !important;
   background: transparent;
@@ -579,21 +561,15 @@ onUnmounted(stopTipRotation)
   max-height: 162px;
 }
 
-/* 行宽镜像(隐藏): z 层压到卡片之下(负 z-index, 保留在 style) */
-.cc-mirror {
-  z-index: -1;
-}
-
 .cc-card :deep(.el-textarea__inner)::placeholder {
   color: var(--note-sub, #6b7f6e);
   opacity: 0.7;
 }
 
-/* 胶囊形下拉选择器(与思考模式按钮统一风格): :deep 穿透, 保留在 style */
+/* 页面注入的胶囊选择器(智能体等): 与工具按钮统一风格 */
 .cc-toolbar :deep(.el-select) {
   width: 140px;
 }
-
 .cc-toolbar :deep(.el-select__wrapper) {
   border-radius: 9999px;
   background: var(--note-tint, #e7f3e9);
@@ -602,28 +578,19 @@ onUnmounted(stopTipRotation)
   min-height: 28px;
   padding: 2px 10px;
   font-size: 12px;
-  transition:
-    background-color 0.2s,
-    color 0.2s,
-    border-color 0.2s,
-    box-shadow 0.2s,
-    opacity 0.2s;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
-
 .cc-toolbar :deep(.el-select__wrapper:hover),
 .cc-toolbar :deep(.el-select__wrapper.is-focused) {
   border-color: var(--note-border-green, #a9c9b1);
   background: var(--el-bg-color, #fff);
 }
-
 .cc-toolbar :deep(.el-select__placeholder) {
   color: var(--note-sub, #6b7f6e);
 }
-
 .cc-toolbar :deep(.el-select__selected-item) {
   color: var(--note-green, #6cbf8f);
 }
-
 .cc-toolbar :deep(.el-select .el-tag) {
   border-radius: 9999px;
   background: transparent;
@@ -631,62 +598,58 @@ onUnmounted(stopTipRotation)
   color: var(--note-green, #6cbf8f);
 }
 
-/* 停止按钮状态样式(stop, scoped 特异性覆盖 uno 基础类, 保留在 style) */
-.cc-btn.stop {
-  border-color: var(--note-seal, #ad563e);
-  color: var(--note-seal, #ad563e);
-}
-
-.cc-btn.stop:hover {
-  /* 暖色微底: 由朱砂色混纸底调出, 暗色模式下自动收敛 */
-  background: color-mix(in srgb, var(--note-seal, #ad563e) 12%, var(--note-card, #fff));
+/* ---------- 手机端(窄屏): 隐藏发送按钮, 回车发送; 工具栏可横滑 ---------- */
+@media (max-width: 640px) {
+  .cc-send {
+    display: none;
+  }
+  .cc-toolbar {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cc-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  /* 工具项紧凑一点, 保证 智能体/知识库/联网 一行放下 */
+  .cc-bottom {
+    gap: 4px;
+  }
+  .cc-icon-btn {
+    width: 28px;
+    height: 28px;
+  }
 }
 </style>
 
 <style>
 /* ---- 全局作用域: 下拉菜单传送至 body, scoped 样式无法命中 ---- */
-/* 输入方式菜单项: 图标+文字+勾选横排 */
 .cc-mode-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.cc-mode-item .cc-check {
-  margin-left: 10px;
-  color: var(--note-green, #6cbf8f);
-}
-
-/* ---- textarea 滚动条(全局作用域, 避免 scoped 穿透编译差异导致样式失效) ---- */
-/* 标准属性(Chromium 121+/Firefox 均支持): 细条无上下箭头; 设置后自动覆盖下方 webkit 规则 */
-/* 旧 Chromium 不认识标准属性会忽略, 回退到下方 webkit 自定义规则 */
+/* ---- textarea 滚动条(全局作用域) ---- */
 .cc-card .el-textarea__inner {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--note-green, #6cbf8f) 40%, transparent) transparent;
 }
-
-/* 仅当内容超过6行可滚动时才出现; 细窄圆角、无上下箭头 */
 .cc-card .el-textarea__inner::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
-
-/* 显式隐藏上下左右箭头按钮 */
 .cc-card .el-textarea__inner::-webkit-scrollbar-button {
   display: none;
   width: 0;
   height: 0;
 }
-
 .cc-card .el-textarea__inner::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--note-green, #6cbf8f) 25%, transparent);
   border-radius: 9999px;
 }
-
 .cc-card .el-textarea__inner::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--note-green, #6cbf8f) 45%, transparent);
 }
-
 .cc-card .el-textarea__inner::-webkit-scrollbar-track,
 .cc-card .el-textarea__inner::-webkit-scrollbar-corner {
   background: transparent;

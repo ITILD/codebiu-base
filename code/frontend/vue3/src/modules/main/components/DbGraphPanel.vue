@@ -4,7 +4,7 @@
     <template #header>
       <div class="card-head">运行信息</div>
     </template>
-    <el-descriptions :column="2" border>
+    <el-descriptions :column="isMd ? 2 : 1" border>
       <el-descriptions-item v-for="[gkey, gvalue] in graphEntries" :key="gkey" :label="gkey">
         <template v-if="typeof gvalue === 'boolean'">
           <el-tag :type="gvalue ? 'success' : 'danger'" size="small" effect="plain">
@@ -25,6 +25,10 @@
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getGraphInfo, type DbGraphInfo } from '@/modules/main/api/db'
+import { useResponsive } from '@/common/composables/useResponsive'
+
+// 手机档描述列表收为单列
+const { isMd } = useResponsive()
 
 const graphLoading = ref(false)
 const graphInfo = ref<DbGraphInfo | null>(null)

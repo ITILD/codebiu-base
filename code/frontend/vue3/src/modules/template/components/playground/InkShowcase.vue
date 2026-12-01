@@ -110,7 +110,7 @@
       <section class="ink-section">
         <SectionHead no="伍" title="砚台 · 描述" note="题跋分栏，一栏一事" />
         <div class="ink-section__body">
-          <el-descriptions :column="3" border>
+          <el-descriptions :column="isMd ? 3 : 1" border>
             <el-descriptions-item label="主题">{{ theme.name }}</el-descriptions-item>
             <el-descriptions-item label="主色">
               <el-tag size="small">{{ theme.colors[0] }}</el-tag>
@@ -180,6 +180,10 @@
 import type { PlaygroundTheme } from './themes'
 import GardenPond from '@/common/components/decor/GardenPond.vue'
 import SectionHead from './InkSectionHead.vue'
+import { useResponsive } from '@/common/composables/useResponsive'
+
+// 手机档描述列表收为单列
+const { isMd } = useResponsive()
 
 /** 当前展示的主题 */
 defineProps<{ theme: PlaygroundTheme }>()

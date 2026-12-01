@@ -1187,6 +1187,77 @@ main.route-enter {
 }
 
 /* ============================================
+   手机档(<768, 与 useResponsive.isMd 断点对齐) 组件级兜底
+   只处理跨页面共性的"挤在一起"问题; 页面特有布局仍由各页面用 md: 变体处理。
+   放在文件末尾: 其中表格规则需压过上方「后台管理紧凑密度」的同特异性规则
+   ============================================ */
+@media (max-width: 767px) {
+    /* 表单: 标签置顶 + 控件铺满。
+       横向标签(80~110px)在 375px 宽屏会吃掉约 1/4 可用宽度, 输入框被压成一小截;
+       行内表单(.el-form--inline)与已是 label-top 的表单不受影响 */
+    .el-form:not(.el-form--inline):not(.el-form--label-top) .el-form-item {
+        display: block;
+    }
+
+    .el-form:not(.el-form--inline):not(.el-form--label-top) .el-form-item__label {
+        display: flex;
+        justify-content: flex-start;
+        width: auto !important;
+        height: auto;
+        padding-right: 0;
+        margin-bottom: 4px;
+        line-height: 20px;
+        text-align: left;
+    }
+
+    .el-form:not(.el-form--inline):not(.el-form--label-top) .el-form-item__content {
+        margin-left: 0 !important;
+    }
+
+    /* 分页: 允许换行居中, 页码按钮缩小一档; 隐藏"每页条数/前往 x 页"(触屏基本不用, 且挤占一行) */
+    .el-pagination {
+        flex-wrap: wrap;
+        justify-content: center;
+        row-gap: 6px;
+        --el-pagination-button-width: 28px;
+        --el-pagination-button-height: 28px;
+    }
+
+    .el-pagination .el-pagination__sizes,
+    .el-pagination .el-pagination__jump {
+        display: none;
+    }
+
+    /* 侧向抽屉: 百分比/固定像素尺寸在窄屏只剩 200 多像素, 统一铺到 92vw */
+    .el-drawer.ltr,
+    .el-drawer.rtl {
+        width: 92vw !important;
+    }
+
+    /* 表格: 收紧单元格内边距与字号, 让更多列在横滑前可见 */
+    .admin-main .el-table.el-table {
+        font-size: 12px;
+    }
+
+    .admin-main .el-table.el-table .el-table__cell {
+        padding: 4px 0;
+    }
+
+    .admin-main .el-table.el-table .cell {
+        padding-left: 6px;
+        padding-right: 6px;
+        line-height: 18px;
+    }
+
+    /* 表格横向滚动提示: 触屏没有 hover, EP 覆盖式滚动条会以行内 display:none 隐藏,
+       用户看不出表格可以左右滑、操作列被裁在屏外; 手机档让底部滑块常显 */
+    .admin-main .el-table .el-scrollbar__bar.is-horizontal {
+        display: block !important;
+        opacity: 1;
+    }
+}
+
+/* ============================================
    动效偏好: 用户系统要求减弱动画时, 关闭装饰性运动
    ============================================ */
 @media (prefers-reduced-motion: reduce) {

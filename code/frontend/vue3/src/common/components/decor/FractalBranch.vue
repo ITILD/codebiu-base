@@ -157,13 +157,16 @@ const dynamicEl = ref<HTMLCanvasElement | null>(null)
 /** 容器高: 卡片的 120%~150%(随机), 允许墨枝垂出卡底 */
 const boxH = 122 + Math.floor(Math.random() * 26)
 
-/** Worker 源码(inline Blob): 仅注入两个纯函数 + 消息分发 */
+/** Worker 源码(inline Blob): 仅注入两个纯函数 + 消息分发。
+ *  注意: 生产构建会混淆函数名, 字符串里硬编码 generateStructure 标识符时,
+ *  Worker 内指向不存在的名字(线上实测 ReferenceError, 墨枝被迫回落主线程生成);
+ *  调用名必须取运行时实际函数名(.name), 与注入的函数声明始终一致 */
 const WORKER_SRC = `
 ${mulberry32.toString()}
 ${generateStructure.toString()}
 self.onmessage = (e) => {
   const d = e.data
-  self.postMessage(generateStructure(d.seed, d.w, d.h))
+  self.postMessage(${generateStructure.name}(d.seed, d.w, d.h))
 }
 `
 

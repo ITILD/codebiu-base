@@ -18,13 +18,13 @@ class ChatMessageService:
         return await self.chat_message_dao.add(message)
 
     async def list_by_conversation(
-        self, conversation_id: str, pagination: PaginationParams | None = None
+        self, conversation_id: str, pagination: PaginationParams | None = None, order: str = "asc"
     ) -> PaginationResponse:
-        """获取对话的消息列表"""
+        """获取对话的消息列表(order="desc" 时最新在前, 用于聊天页取最近一页)"""
         offset = pagination.offset if pagination else 0
         limit = pagination.limit if pagination else 1000
         items = await self.chat_message_dao.list_by_conversation(
-            conversation_id, offset, limit
+            conversation_id, offset, limit, order
         )
         total = await self.chat_message_dao.count_by_conversation(conversation_id)
         if pagination:

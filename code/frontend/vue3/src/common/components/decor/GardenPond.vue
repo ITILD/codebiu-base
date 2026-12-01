@@ -5,7 +5,7 @@
        WebGL 不可用时回退极简 SVG, 减少动态时绘制静帧 -->
   <!-- 负 margin 抵消容器 padding: 画心比上方纸片更宽, 国画手卷"铺出纸边"的扩张感 -->
   <div class="pond-stage relative -mx-4 md:-mx-8">
-    <!-- 回退: 无 WebGL 时的极简水面(渐变水体 + 水纹线) -->
+    <!-- 回退: 无 WebGL 时的静态水墨池塘(荷叶/荷花/小鱼/水纹/苔点), 轻量 CSS 动效维持生气 -->
     <svg
       v-if="fallback"
       class="pond block h-auto w-full select-none"
@@ -22,9 +22,60 @@
         </linearGradient>
       </defs>
       <path d="M0 64 C 220 38 680 38 900 64 L900 200 L0 200 Z" fill="url(#pond-fallback)" />
-      <path d="M120 92 Q 450 84 780 92" class="fb-line" stroke-width="1.2" fill="none" />
-      <path d="M60 118 Q 460 110 850 118" class="fb-line" stroke-width="1.2" fill="none" opacity="0.7" />
-      <path d="M160 146 Q 470 138 760 146" class="fb-line" stroke-width="1.2" fill="none" opacity="0.5" />
+
+      <!-- 水纹三笔(笔断意连, 缓漂) -->
+      <g class="fb-lines">
+        <path d="M120 92 Q 450 84 780 92" class="fb-line" stroke-width="1.2" fill="none" />
+        <path d="M60 118 Q 460 110 850 118" class="fb-line" stroke-width="1.2" fill="none" opacity="0.7" />
+        <path d="M160 146 Q 470 138 760 146" class="fb-line" stroke-width="1.2" fill="none" opacity="0.5" />
+      </g>
+
+      <!-- 左近景大荷叶(缺口 + 叶脉) -->
+      <path class="fb-pad" fill-rule="evenodd"
+        d="M18 148 a74 24 0 1 0 148 0 a74 24 0 1 0 -148 0 Z M92 148 L111.2 124.8 L152.6 134.2 Z" />
+      <g class="fb-veins">
+        <line x1="92" y1="148" x2="32.8" y2="148" />
+        <line x1="92" y1="148" x2="46.7" y2="160.3" />
+        <line x1="92" y1="148" x2="92" y2="167.2" />
+        <line x1="92" y1="148" x2="137.3" y2="160.3" />
+        <line x1="92" y1="148" x2="151.2" y2="148" />
+      </g>
+
+      <!-- 中/右两片小荷叶 -->
+      <path class="fb-pad" fill-rule="evenodd"
+        d="M548 98 a44 15 0 1 0 88 0 a44 15 0 1 0 -88 0 Z M592 98 L614 87.6 L633.3 92.9 Z" />
+      <g class="fb-veins">
+        <line x1="592" y1="98" x2="556.8" y2="98" />
+        <line x1="592" y1="98" x2="592" y2="110" />
+        <line x1="592" y1="98" x2="627.2" y2="98" />
+      </g>
+      <path class="fb-pad" fill-rule="evenodd"
+        d="M752 88 a26 9 0 1 0 52 0 a26 9 0 1 0 -52 0 Z M778 88 L796.4 81.6 L803.6 86.4 Z" />
+
+      <!-- 勾线荷花(五瓣 + 花蕊) -->
+      <g class="fb-lotus">
+        <ellipse cx="648" cy="58" rx="8" ry="19" />
+        <ellipse cx="648" cy="60" rx="7.5" ry="17" transform="rotate(-32 648 78)" />
+        <ellipse cx="648" cy="60" rx="7.5" ry="17" transform="rotate(32 648 78)" />
+        <ellipse cx="648" cy="62" rx="6.5" ry="14" transform="rotate(-64 648 78)" />
+        <ellipse cx="648" cy="62" rx="6.5" ry="14" transform="rotate(64 648 78)" />
+      </g>
+      <circle class="fb-core" cx="648" cy="74" r="4.5" />
+
+      <!-- 点景小鱼(头左尾右 + 焦墨眼, 微沉浮) -->
+      <g class="fb-fish">
+        <ellipse cx="392" cy="128" rx="11" ry="3.4" />
+        <path d="M401 128 L410 123.5 L410 132.5 Z" />
+      </g>
+      <circle class="fb-eye" cx="385.5" cy="127.3" r="1.3" />
+
+      <!-- 苔点收边(左右两组) -->
+      <g class="fb-moss">
+        <circle cx="30" cy="186" r="2.4" /><circle cx="38" cy="191" r="1.8" />
+        <circle cx="44" cy="183" r="1.4" /><circle cx="52" cy="188" r="1.1" />
+        <circle cx="866" cy="180" r="2.4" /><circle cx="874" cy="185" r="1.8" />
+        <circle cx="880" cy="178" r="1.4" /><circle cx="858" cy="176" r="1.1" />
+      </g>
     </svg>
 
     <canvas
@@ -221,11 +272,14 @@ float inkLine(vec2 p, float cy, float arc, float x0, float x1, float seed) {
   return m * smoothstep(0.32, 0.60, seg);
 }
 
-// ---------- 远岸: 一条淡墨横带(两端渐隐, 下缘洇) ----------
+// ---------- 远岸: 断续淡墨痕(低频门控只留两三段长弧, 不成一条整齐横线) ----------
 float farBank(vec2 p) {
-  float band = smoothstep(47.0, 41.5, p.y) * smoothstep(34.0, 38.5, p.y);
+  float seg = noise(vec2(p.x * 0.012, 27.0));                 // 长尺度分段(约300px 一段)
+  float gate = smoothstep(0.44, 0.62, seg);                   // 部分区段才着墨
+  float band = smoothstep(50.0, 43.0, p.y) * smoothstep(32.0, 38.0, p.y);
   float ends = smoothstep(60.0, 180.0, p.x) * smoothstep(880.0, 760.0, p.x);
-  return band * ends * (0.55 + 0.9 * noise(p * 0.10 + 5.0)) * 0.18;
+  float jitter = 0.40 + 0.80 * noise(p * vec2(0.05, 0.18) + 5.0);  // 段内纵向细碎洇散
+  return band * ends * gate * jitter * 0.14;
 }
 
 // ---------- 水墨荷叶(波边圆盘): 单位域归一后 SDF ----------
@@ -285,8 +339,9 @@ vec4 lilyPad(vec2 p, vec2 c, vec2 r, float seed, float strength) {
 
 // ---------- 水墨荷花(勾线填色): 极坐标瓣(中宽端尖) + 淡填 + 浓墨勾边 + 蕊 ----------
 float petalN(float rr, float dA, float halfW) {
-  float w = halfW * (1.0 - 0.62 * rr * rr);
-  return max(rr - 1.0, dA / max(w, 0.06) - 1.0);
+  // 瓣宽向尖端渐进收拢(0.50 次幂让尖端收口从容圆润, 不出尖刺); 兜底防除零
+  float w = halfW * (1.0 - 0.50 * rr * rr);
+  return max(rr - 1.0, dA / max(w, 0.08) - 1.0);
 }
 vec4 lotusFlower(vec2 p, vec2 c, float s, float alpha) {
   vec4 acc = vec4(0.0);
@@ -301,10 +356,11 @@ vec4 lotusFlower(vec2 p, vec2 c, float s, float alpha) {
     vec2 q = rot2(p - c, a);
     float rr = length(q) / (13.0 * s * jitL);
     float dA = abs(atan(q.x, -q.y));
-    float d = petalN(rr, dA, jitW) + (fbm(p * 0.35 + fi * 3.1) - 0.5) * 0.12;
+    // 洇墨扰动向瓣尖衰减(尖端细窄, 全幅扰动会被啃出锯齿碎斑)
+    float d = petalN(rr, dA, jitW) + (fbm(p * 0.35 + fi * 3.1) - 0.5) * 0.12 * (1.0 - 0.65 * rr);
     float body = smoothstep(0.12, -0.06, d);
-    // 勾线时浓时淡(笔断意连); 过渡带放宽如洇开, 系数已按 α² 显示效应反推
-    float edge = smoothstep(0.60, 0.05, abs(d)) * (0.68 + 0.32 * noise(p * 0.22 + fi));
+    // 勾线时浓时淡(笔断意连); 噪声同样向瓣尖收敛, 尖端勾线完整不破
+    float edge = smoothstep(0.60, 0.05, abs(d)) * (0.75 + 0.25 * noise(p * 0.22 + fi));
     acc = over(acc, vec4(u_lotus, body * 0.64 * alpha));
     acc = over(acc, vec4(u_ink, edge * 0.78 * alpha));
   }
@@ -617,8 +673,23 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 回退 SVG 渐变与墨线(仅无 WebGL 时可见) */
+/* 回退 SVG 水墨配色(仅无 WebGL 时可见): 颜色与着色器同源 --note-* 亮暗自适应 */
 .fb-stop-top { stop-color: var(--note-water); }
 .fb-stop-bottom { stop-color: var(--note-water-deep); }
 .fb-line { stroke: var(--note-water-line); stroke-linecap: round; }
+.fb-pad { fill: var(--note-ink); fill-opacity: 0.42; }
+.fb-veins { stroke: var(--note-ink); stroke-opacity: 0.45; stroke-width: 1.1; stroke-linecap: round; }
+.fb-lotus { fill: var(--note-lotus); fill-opacity: 0.85; stroke: var(--note-ink); stroke-opacity: 0.55; stroke-width: 1; }
+.fb-core { fill: var(--note-lotus-core); }
+.fb-fish { fill: var(--note-ink); fill-opacity: 0.5; }
+.fb-eye { fill: var(--note-ink); fill-opacity: 0.9; }
+.fb-moss { fill: var(--note-ink); fill-opacity: 0.7; }
+
+/* 回退画面的轻量生气: 水纹缓漂 + 小鱼微沉浮(尊重系统"减弱动态效果") */
+@media (prefers-reduced-motion: no-preference) {
+  .fb-lines { animation: fb-drift 9s ease-in-out infinite alternate; }
+  .fb-fish { animation: fb-bob 5s ease-in-out infinite alternate; }
+}
+@keyframes fb-drift { from { transform: translateX(0); } to { transform: translateX(14px); } }
+@keyframes fb-bob { from { transform: translateY(0); } to { transform: translateY(4px); } }
 </style>

@@ -8,8 +8,10 @@ import 'common/theme.dart';
 import 'modules/agent/providers/agent_provider.dart';
 import 'modules/ai/providers/chat_provider.dart';
 import 'modules/authorization/providers/auth_provider.dart';
+import 'modules/life/providers/life_provider.dart';
 import 'modules/main/pages/auth_gate.dart';
 import 'modules/rag/providers/rag_provider.dart';
+import 'modules/update/update_provider.dart';
 
 /// 应用根组件
 class CodeBiuApp extends StatelessWidget {
@@ -28,6 +30,8 @@ class CodeBiuApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => ChatProvider(core)),
         ChangeNotifierProvider(create: (_) => RagProvider(core)),
         ChangeNotifierProvider(create: (_) => AgentProvider(core)),
+        ChangeNotifierProvider(create: (_) => LifeProvider(core)),
+        ChangeNotifierProvider(create: (_) => UpdateProvider(core)),
       ],
       child: ListenableBuilder(
         listenable: core.settings,

@@ -47,7 +47,7 @@
       <template #header>
         <div class="card-head">运行信息{{ cacheInfo.redis_version ? `（Redis ${cacheInfo.redis_version}）` : '' }}</div>
       </template>
-      <el-descriptions :column="2" border>
+      <el-descriptions :column="isMd ? 2 : 1" border>
         <el-descriptions-item label="实现类型">{{ cacheInfo.type }}</el-descriptions-item>
         <el-descriptions-item label="键数量">{{ (cacheInfo.dbsize ?? 0).toLocaleString() }}</el-descriptions-item>
         <el-descriptions-item label="内存占用">{{ cacheInfo.used_memory_human || '-' }}</el-descriptions-item>
@@ -70,6 +70,10 @@ import { ref } from 'vue'
 import { Key, Coin, Odometer, Timer } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getCacheInfo, type DbCacheInfo } from '@/modules/main/api/db'
+import { useResponsive } from '@/common/composables/useResponsive'
+
+// 手机档描述列表收为单列
+const { isMd } = useResponsive()
 
 const cacheLoading = ref(false)
 const cacheInfo = ref<DbCacheInfo | null>(null)

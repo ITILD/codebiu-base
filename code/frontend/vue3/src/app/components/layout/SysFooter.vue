@@ -1,8 +1,9 @@
 <template>
-  <!-- 页脚: 淡绿软底与顶栏呼应, 位于文档末尾随内容增长 -->
+  <!-- 页脚: 淡绿软底与顶栏呼应, 位于文档末尾随内容增长; 手机端仅首页显示 -->
   <footer
     v-if="sysStyle.headFootShow"
     class="note-edge-t bg-note-soft px-4 py-4 lg:px-8"
+    :class="{ 'footer-mobile-hide': !isHome }"
   >
     <!-- 关联账号 本站 备案 -->
     <div flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6>
@@ -33,7 +34,8 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import GmailSVG from '@/common/components/icons/GmailSVG.vue'
 import GithubSVG from '@/common/components/icons/GithubSVG.vue'
 import DribbbleSVG from '@/common/components/icons/DribbbleSVG.vue'
@@ -42,6 +44,10 @@ import DribbbleSVG from '@/common/components/icons/DribbbleSVG.vue'
 import { SysSettingStore } from '@/common/stores/sys'
 const sysSettingStore = SysSettingStore()
 const sysStyle = sysSettingStore.sysStyle
+
+const route = useRoute()
+/** 首页判定: 手机端页脚(链接/备案)只在首页显示, 其余页面隐藏 */
+const isHome = computed(() => route.path === '/')
 
 const yearNow = ref(new Date().getFullYear())
 
@@ -77,3 +83,12 @@ const socialLinks = [
   { name: 'Dribbble', url: '#', icon: DribbbleSVG }
 ]
 </script>
+
+<style scoped>
+/* 手机端: 非首页不显示页脚(链接/备案只在首页保留), 避免占用本就紧张的纵向空间 */
+@media (max-width: 767px) {
+  .footer-mobile-hide {
+    display: none;
+  }
+}
+</style>

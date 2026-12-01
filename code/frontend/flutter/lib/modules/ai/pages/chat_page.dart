@@ -9,6 +9,9 @@ import '../../authorization/providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import '../../agent/pages/agent_page.dart';
 import '../../rag/pages/knowledge_page.dart';
+import '../../life/pages/life_home_page.dart';
+import '../../update/update_provider.dart';
+import '../../update/update_sheet.dart';
 import 'model_picker_page.dart';
 import '../../authorization/pages/profile_page.dart';
 import '../../main/pages/settings_page.dart';
@@ -42,7 +45,17 @@ class _ChatPageState extends State<ChatPage> {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<ChatProvider>().loadModels();
+      if (mounted) _silentCheckUpdate();
     });
+  }
+
+  /// 启动后静默检查应用更新(失败不打扰; 有新版本弹底部更新面板)
+  Future<void> _silentCheckUpdate() async {
+    final provider = context.read<UpdateProvider>();
+    final hasUpdate = await provider.check(silent: true);
+    if (!hasUpdate || !mounted || provider.prompted) return;
+    provider.markPrompted();
+    await showAppUpdateSheet(context);
   }
 
   void _autoScroll(ChatProvider chat) {
@@ -488,6 +501,14 @@ class _HistoryDrawer extends StatelessWidget {
                   size: 17, color: scheme.onSurfaceVariant),
               onTap: () => jump(const KnowledgePage()),
             ),
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.auto_awesome_motion_rounded, size: 20),
+              title: const Text('生活三件套', style: TextStyle(fontSize: 13.5)),
+              trailing: Icon(Icons.chevron_right_rounded,
+                  size: 17, color: scheme.onSurfaceVariant),
+              onTap: () => jump(const LifeHomePage()),
+            ),
           ],
         ),
       ),
@@ -554,6 +575,7 @@ class _EmptyView extends StatelessWidget {
 
   static const _features = <(IconData, String, String, String)>[
     (Icons.menu_book_outlined, '知识库', '管理与上传文档', 'kb'),
+    (Icons.auto_awesome_motion_rounded, '生活三件套', '博客 · 日程 · 记账', 'life'),
     // 后续新功能入口在此追加：(图标, 名称, 说明, 动作key)
   ];
 
@@ -576,6 +598,10 @@ class _EmptyView extends StatelessWidget {
         case 'kb':
           Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => const KnowledgePage()));
+          break;
+        case 'life':
+          Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const LifeHomePage()));
           break;
       }
     }

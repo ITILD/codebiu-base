@@ -48,6 +48,10 @@ from module_contact.controller import notification
 from module_agent.controller import agent as agent_controller  # noqa: F401
 # # 智能体模块: 能力平台(Skill 统一运行时/调用观测/job 编排, REQ-018)
 from module_agent.controller import skill as agent_skill_controller  # noqa: F401
+# # 智能体模块: 提示词库(agent/skill/prompt 三类能力资产之一)
+from module_agent.controller import agent_prompt as agent_prompt_controller  # noqa: F401
+# # 生活三件套模块(博客/日程/记账, 首页基线功能)
+from module_life.controller import blog, schedule, account  # noqa: F401
 # # AI 模块: 能力注册表视图(static_func + ai_model 合一解析, REQ-018)
 from module_ai.controller import capability as ai_capability_controller  # noqa: F401
 

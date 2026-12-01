@@ -3,7 +3,7 @@
   <el-dialog v-model="dialogVisible" title="调用记录详情" width="92%" class="max-w-[640px]">
     <div v-loading="loading" min-h-40>
       <template v-if="detail">
-        <el-descriptions :column="2" border size="small">
+        <el-descriptions :column="isMd ? 2 : 1" border size="small">
           <el-descriptions-item label="调用ID" :span="2">{{ detail.invocation_id }}</el-descriptions-item>
           <el-descriptions-item label="技能键">{{ detail.skill_key }}</el-descriptions-item>
           <el-descriptions-item label="版本">{{ detail.skill_version ?? '-' }}</el-descriptions-item>
@@ -52,6 +52,10 @@
 import { getInvocation } from '../api/agent'
 import type { InvocationDetail } from '../types'
 import { statusLabel, statusTagType } from '../types/labels'
+import { useResponsive } from '@/common/composables/useResponsive'
+
+// 手机档描述列表收为单列
+const { isMd } = useResponsive()
 
 const dialogVisible = ref(false)
 const loading = ref(false)

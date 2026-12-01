@@ -74,6 +74,13 @@ export const menuItems: MenuItem[] = [
     desc: '系统运行状态、快捷入口与最近访问。',
   },
   {
+    index: '/life',
+    icon: markRaw(Coin),
+    title: '生活三件套',
+    home: true,
+    desc: '博客、日程与记账的私人/公共空间。',
+  },
+  {
     index: '/ai',
     icon: markRaw(ChatDotRound),
     title: 'AI 能力',
@@ -102,15 +109,15 @@ export const menuItems: MenuItem[] = [
         perm: 'agent:manage',
         home: true,
         icon: markRaw(MagicStick),
-        desc: '注册智能体、编排技能与全局视图。',
+        desc: 'agent · skill · prompt 三类能力资产统一管理。',
       },
       {
-        // 能力中心(REQ-018): 技能清单/调试/调用观测登录可见, 调试与自定义管理按权限位收口(页面内 403 优雅处理)
-        index: '/agent/skills',
-        title: '能力中心',
-        home: true,
+        // 智能体运行监测(后台 AI): 调用记录/编排 Job/用量/看板, 仅后台可见
+        index: '/agent/monitor',
+        title: '智能体监测',
+        system: true,
         icon: markRaw(Operation),
-        desc: '技能清单、调试台、调用观测与编排 Job。',
+        desc: '调用记录、编排运行、用量与北极星看板。',
       },
       {
         index: '/ai/model_config',
@@ -141,11 +148,13 @@ export const menuItems: MenuItem[] = [
     ],
   },
   {
+    // 文件管理仅后台侧边栏可见(数据资产, 不进首页入口卡)
     index: '/file',
     icon: markRaw(FolderOpened),
     title: '文件管理',
     perm: 'main:file',
-    home: true,
+    admin: true,
+    system: true,
     desc: '虚拟文件系统, 目录式浏览与秒传。',
   },
   {

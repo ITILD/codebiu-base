@@ -59,6 +59,94 @@
         </div>
       </section>
 
+      <!-- ===== 移动端下载(读取 /download/app/latest.json, 由 build-app.sh 发布) ===== -->
+      <section mt-8>
+        <div flex items-center gap-2 mb-4>
+          <h2 font-serif text-xl md:text-2xl font-semibold text-note class="note-etch">移动端</h2>
+          <hr class="note-line-fade flex-1" />
+        </div>
+
+        <!-- 已发布: Android / iOS 下载卡片 -->
+        <div v-if="appRelease" grid grid-cols-1 md:grid-cols-2 gap-4>
+          <!-- Android -->
+          <div
+            class="note-glow-hover note-transition"
+            bg-note-card rounded-note-md shadow-note p-4 md:p-5 flex flex-col gap-3
+          >
+            <div flex items-center gap-2>
+              <el-icon text-lg text-note-green><Iphone /></el-icon>
+              <span font-medium text-note>Android</span>
+              <el-tag size="small" effect="plain">v{{ appRelease.version }} ({{ appRelease.build }})</el-tag>
+              <span ml-auto text-xs text-note-sub>{{ formatSize(appRelease.android?.size) }}</span>
+            </div>
+            <div v-if="appRelease.notes.length" flex flex-col gap-1>
+              <p v-for="n in appRelease.notes" :key="n" text-sm text-note-sub m-0>· {{ n }}</p>
+            </div>
+            <div flex items-center gap-2 mt-auto>
+              <el-button
+                v-if="appRelease.android" type="primary" tag="a"
+                :href="appRelease.android.url" download
+              >
+                下载 APK
+              </el-button>
+              <span v-else text-xs text-note-sub>本版本未提供 Android 包</span>
+              <el-tooltip
+                v-if="appRelease.android?.sha256" :content="appRelease.android.sha256"
+                placement="top"
+              >
+                <span text-xs text-note-sub cursor-help>
+                  SHA-256 {{ appRelease.android.sha256.slice(0, 12) }}…
+                </span>
+              </el-tooltip>
+            </div>
+            <p text-xs text-note-sub m-0>
+              安装包由应用内「检查更新」自动校验；浏览器下载后直接安装即可
+            </p>
+          </div>
+
+          <!-- iOS -->
+          <div
+            class="note-glow-hover note-transition"
+            bg-note-card rounded-note-md shadow-note p-4 md:p-5 flex flex-col gap-3
+          >
+            <div flex items-center gap-2>
+              <el-icon text-lg text-note-green><Iphone /></el-icon>
+              <span font-medium text-note>iOS</span>
+              <el-tag size="small" effect="plain">v{{ appRelease.version }} ({{ appRelease.build }})</el-tag>
+              <el-tag size="small" type="info" effect="light">Ad Hoc / 企业签名</el-tag>
+            </div>
+            <p text-sm text-note-sub leading-relaxed m-0>
+              iOS 不支持静默安装：点击下方按钮后由系统弹出安装确认，设备 UDID 需已登记；
+              TestFlight / App Store 版本请在商店内更新。
+            </p>
+            <div flex items-center gap-2 mt-auto>
+              <el-button
+                v-if="appRelease.ios?.manifest_url" type="primary" tag="a"
+                :href="`itms-services://?action=download-manifest&url=${encodeURIComponent(appRelease.ios.manifest_url)}`"
+              >
+                安装(iOS)
+              </el-button>
+              <span v-else text-xs text-note-sub>本版本未提供 iOS 安装清单</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 未发布 / 拉取失败 -->
+        <div
+          v-else bg-note-card rounded-note-md shadow-note p-4 md:p-5
+          flex flex-wrap items-center gap-3
+        >
+          <el-icon text-lg text-note-sub><Iphone /></el-icon>
+          <span text-sm text-note-sub>
+            移动端安装包尚未发布
+            <span v-if="appReleaseError" class="text-[var(--el-color-warning)]">（{{ appReleaseError }}）</span>
+          </span>
+          <span text-xs text-note-sub>
+            发布命令：deveops/运维脚本/5-服务器管理/build-app.sh
+          </span>
+        </div>
+      </section>
+
       <!-- ===== 版本时间线(最新在前, 无限滚动分批渲染) ===== -->
       <section mt-10>
         <div flex items-center gap-2 mb-4>
@@ -134,9 +222,9 @@
 </template>
 
 <script setup lang="ts">
-import { markRaw, computed, ref } from 'vue'
+import { markRaw, computed, ref, onMounted } from 'vue'
 import { useIntersectionObserver } from '@vueuse/core'
-import { Compass, Files, Lock, MagicStick, Search, SetUp } from '@element-plus/icons-vue'
+import { Compass, Files, Iphone, Lock, MagicStick, Search, SetUp } from '@element-plus/icons-vue'
 import { projectIntro, mainFeatures, versions } from '@/app/config/versions'
 import type { VersionRecord } from '@/app/config/versions'
 
@@ -152,6 +240,50 @@ const featureIcons: Record<string, unknown> = {
   Compass: markRaw(Compass),
   SetUp: markRaw(SetUp),
 }
+
+// ---- 移动端发布清单(与 deveops/运维脚本/5-服务器管理/build-app.sh 生成的 latest.json 对齐) ----
+interface AppRelease {
+  version: string
+  build: string
+  published_at: string
+  force: boolean
+  notes: string[]
+  android: { url: string; sha256: string; size: number } | null
+  ios: { manifest_url: string; url?: string | null; sha256?: string | null } | null
+}
+
+const appRelease = ref<AppRelease | null>(null)
+const appReleaseError = ref('')
+
+const formatSize = (bytes?: number) => {
+  if (!bytes) return '-'
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  return `${(bytes / 1024).toFixed(0)} KB`
+}
+
+/** 拉取移动端发布清单(同源静态文件, 禁用缓存; 未发布时静默隐藏) */
+const loadAppRelease = async () => {
+  try {
+    const resp = await fetch('/download/app/latest.json', { cache: 'no-store' })
+    const ctype = resp.headers.get('content-type') ?? ''
+    if (!resp.ok || !ctype.includes('application/json')) {
+      // nginx 未配置 /download/ 时会回落到 SPA 的 index.html(HTTP 200 的 HTML)
+      appReleaseError.value = '分发路径未就绪'
+      return
+    }
+    const data = (await resp.json()) as AppRelease
+    if (!data?.version) {
+      appReleaseError.value = '清单格式错误'
+      return
+    }
+    appRelease.value = data
+  } catch (error) {
+    console.warn('读取移动端发布清单失败:', error)
+    appReleaseError.value = '暂时无法获取'
+  }
+}
+
+onMounted(loadAppRelease)
 
 // ---- 时间线无限滚动: 分批挂载版本卡片, 避免一次性渲染全部条目 ----
 const INITIAL_COUNT = 4 // 首屏渲染条数
