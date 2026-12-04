@@ -598,10 +598,12 @@ onUnmounted(stopTipRotation)
   color: var(--note-green, #6cbf8f);
 }
 
-/* ---------- 手机端(窄屏): 隐藏发送按钮, 回车发送; 工具栏可横滑 ---------- */
+/* ---------- 手机端(窄屏): 保留发送按钮(移动键盘回车多为换行), 工具栏可横滑 ---------- */
 @media (max-width: 640px) {
   .cc-send {
-    display: none;
+    display: flex;
+    width: 36px;
+    height: 32px;
   }
   .cc-toolbar {
     overflow-x: auto;
@@ -653,5 +655,12 @@ onUnmounted(stopTipRotation)
 .cc-card .el-textarea__inner::-webkit-scrollbar-track,
 .cc-card .el-textarea__inner::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* 手机端输入字号 >=16px, 避免 iOS 聚焦时页面自动放大 */
+@media (max-width: 640px) {
+  .cc-card .el-textarea__inner {
+    font-size: 16px;
+  }
 }
 </style>

@@ -388,7 +388,7 @@ async def list_job_runs(
         if status_filter:
             where.append(AgentJobRun.status == status_filter)
         total = await session.scalar(
-            func.count().select_from(AgentJobRun).where(*where)
+            select(func.count()).select_from(AgentJobRun).where(*where)
         )
         rows = (
             await session.exec(

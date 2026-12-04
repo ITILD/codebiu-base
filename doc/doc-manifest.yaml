@@ -4,12 +4,18 @@
 # 维护：新增/移动文档、新增模块、接口/表/权限/配置变化时同步更新。
 
 version: 1
-updated: "2026-11-18"
+updated: "2026-12-03"
 ai_entry: README_AI.md
 authority: doc/README.md
 skills_dir: doc/05-开发skill
 mirror_pairs:
   - [README.md, README.en.md]
+ai_ide_entries:
+  - AGENTS.md
+  - CLAUDE.md
+  - .github/copilot-instructions.md
+  - .cursor/rules/project.mdc
+  - .trae/rules/project_rules.md
 
 markers:
   syntax: "@doc-sync: <relative-path>[; <relative-path>...]; 触发: <condition>"

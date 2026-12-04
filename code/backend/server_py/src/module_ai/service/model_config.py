@@ -10,6 +10,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Protocol, runtime_checkable
 
+from common.config.db import DaoRel, detached_context
 from common.utils.db.schema.pagination import InfiniteScrollParams, InfiniteScrollResponse, PaginationParams, PaginationResponse
 from common.utils.fastapi_ex.exceptions import BusinessError, NotFoundError
 from module_ai.dao.model_config import ModelConfigDao
@@ -84,6 +85,7 @@ class ModelConfigService:
             f"owner={getattr(config, 'user_id', None)} dept={getattr(config, 'dept_id', None)}"
         )
 
+    @DaoRel
     async def _ensure_default_unique(
         self,
         model_type: str,
@@ -130,6 +132,7 @@ class ModelConfigService:
         self._schedule_check(model_id)
         return model_id
 
+    @DaoRel
     async def delete(self, id: str):
         """
         删除模型配置
@@ -139,6 +142,7 @@ class ModelConfigService:
         await self.model_config_dao.delete(id)
         self._log_write_audit("delete", existing)
 
+    @DaoRel
     async def update(self, model_config_id: str, model_config: ModelConfigUpdate):
         """
         更新模型配置
@@ -189,8 +193,14 @@ class ModelConfigService:
         self._log_write_audit("update", await self.model_config_dao.get(model_config_id))
 
     def _schedule_check(self, model_config_id: str) -> None:
-        """调度后台连通性校验任务(不阻塞保存接口, 结果回写后前端展示能力标签)"""
-        task = asyncio.create_task(self._check_and_persist(model_config_id))
+        """调度后台连通性校验任务(不阻塞保存接口, 结果回写后前端展示能力标签)
+
+        显式脱离当前事务上下文: 后台任务在父事务提交后才应读取/回写,
+        继承快照上下文会被事务执行器忽略并告警
+        """
+        task = asyncio.create_task(
+            self._check_and_persist(model_config_id), context=detached_context()
+        )
         # 持有任务引用防止被 GC, 完成后自动移除
         self._check_tasks.add(task)
         task.add_done_callback(self._check_tasks.discard)
@@ -277,6 +287,7 @@ class ModelConfigService:
         return await self.model_config_dao.get(id)
 
 
+    @DaoRel(read_only=True)
     async def list_paged(
         self,
         pagination: PaginationParams,

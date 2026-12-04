@@ -1,5 +1,6 @@
 """权限认证模块 permission 业务逻辑层"""
 
+from common.config.db import DaoRel
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from module_authorization.do.permission import Permission, PermissionCreate, PermissionUpdate, PermissionResponse, PermissionTree
 from module_authorization.dao.permission import PermissionDao
@@ -32,6 +33,7 @@ class PermissionService:
         """根据权限代码获取权限"""
         return await self.permission_dao.get_by_code(code)
 
+    @DaoRel(read_only=True)
     async def list_paged(self, pagination: PaginationParams) -> PaginationResponse:
         """分页获取权限列表"""
         items = await self.permission_dao.list_paged(pagination)

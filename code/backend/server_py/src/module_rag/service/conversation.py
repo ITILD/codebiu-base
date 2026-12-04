@@ -8,7 +8,7 @@ from module_rag.do.conversation import (
 )
 from module_rag.dao.conversation import ConversationDao
 from module_rag.dao.chat_message import ChatMessageDao
-from common.config.db import DaoRel
+from common.config.db import DaoRel, after_commit, in_transaction
 from sqlmodel.ext.asyncio.session import AsyncSession
 from module_rag.config.checkpointer import get_checkpointer
 
@@ -39,18 +39,26 @@ class ConversationService:
         """删除对话(同时删除关联消息; checkpointer 清理失败时降级为告警,不影响删除结果)"""
         await self.chat_message_dao.delete_by_conversation(conversation_id, session)
         await self.conversation_dao.delete(conversation_id, session)
-        # TODO 统一事务
-        try:
-            checkpointer = await get_checkpointer()
-            await checkpointer.adelete_thread(conversation_id)
-        except Exception as e:
-            # langgraph checkpointer 不可用(如 Windows ProactorEventLoop 下 psycopg 无法建连)
-            # 时降级: 会话与消息已删除,残留的 checkpoint 数据无害,仅记录告警
-            import logging
 
-            logging.getLogger(__name__).warning(
-                f"清理会话 checkpointer 失败(已降级) conversation_id={conversation_id}: {e}"
-            )
+        async def _cleanup_checkpoint() -> None:
+            # checkpointer 属于事务外存储(消息与对话已提交), 提交后再清理;
+            # 失败仅告警: 残留 checkpoint 数据无害, 不影响删除结果
+            try:
+                checkpointer = await get_checkpointer()
+                await checkpointer.adelete_thread(conversation_id)
+            except Exception as e:
+                # langgraph checkpointer 不可用(如 Windows ProactorEventLoop 下 psycopg 无法建连)
+                import logging
+
+                logging.getLogger(__name__).warning(
+                    f"清理会话 checkpointer 失败(已降级) conversation_id={conversation_id}: {e}"
+                )
+
+        if in_transaction():
+            after_commit(_cleanup_checkpoint)
+        else:
+            # 显式外部会话场景(事务由调用方负责), 无法感知提交时机, 直接清理
+            await _cleanup_checkpoint()
 
     async def update(self, conversation_id: str, data: ConversationUpdate):
         """更新对话"""
@@ -60,6 +68,7 @@ class ConversationService:
         """获取对话详情"""
         return await self.conversation_dao.get(conversation_id)
 
+    @DaoRel(read_only=True)
     async def list_by_user(
         self,
         user_id: str,

@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from module_life.config.server import module_app
-from module_life.dao.life import schedule_dao
+from module_life.dao.life import LifeDao
 from module_life.do.life import LifeScheduleEvent
 from module_life.service.life import LifeService
 from module_authorization.dependencies.auth import get_current_user_id
@@ -20,6 +20,8 @@ class ScheduleCreate(BaseModel):
     event_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$", description="日期 YYYY-MM-DD")
     start_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$", description="HH:MM")
     end_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$", description="HH:MM")
+    is_private: bool = Field(default=False, description="隐秘: 仅本人可见(不共享)")
+    group_id: str | None = Field(default=None, description="共享群组ID(空=仅自己)")
 
 
 class ScheduleUpdate(BaseModel):
@@ -30,6 +32,8 @@ class ScheduleUpdate(BaseModel):
     event_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     start_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     end_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    is_private: bool | None = Field(default=None, description="隐秘: 仅本人可见")
+    group_id: str | None = Field(default=None, description="共享群组ID(空=移出群组)")
 
 
 router = APIRouter()
@@ -37,18 +41,19 @@ router = APIRouter()
 
 def get_schedule_service() -> LifeService:
     """服务依赖"""
-    return LifeService(schedule_dao, LifeScheduleEvent)
+    return LifeService(LifeDao(LifeScheduleEvent), LifeScheduleEvent)
 
 
 @router.get("/schedule", summary="日程列表", response_model=PaginationResponse)
 async def list_events(
     pagination: PaginationParams = Depends(),
     keyword: str = Query("", description="按标题/备注模糊搜索"),
+    group_id: str | None = Query(None, description="共享群组ID(非空时返回群组共享日程)"),
     current_user_id: str = Depends(get_current_user_id),
     service: LifeService = Depends(get_schedule_service),
 ) -> PaginationResponse:
-    """日程分页列表(纯个人数据, 按日期正序, 前端按日期分组)"""
-    return await service.list_page(current_user_id, pagination, "mine", keyword)
+    """日程分页列表(按日期正序, 前端按日期分组)"""
+    return await service.list_page(current_user_id, pagination, "mine", keyword, group_id)
 
 
 @router.post("/schedule", summary="创建日程")

@@ -24,13 +24,21 @@ class DBCacheRedis(DBCacheInterface):
         self.database = redis_config.database
 
     def connect(self, log_bool=False):
+        if self.async_cache is not None:
+            return
         self.async_cache = AsyncRedis(
             host=self.host,
             port=self.port,
             db=self.db,
             password=self.password,
         )
-        
+
     # 持久化
-    def persist(self):
-        self.async_cache.save()
+    async def persist(self):
+        await self.async_cache.save()
+
+    async def disconnect(self):
+        """关闭 Redis 连接池"""
+        if self.async_cache is not None:
+            await self.async_cache.aclose()
+            self.async_cache = None

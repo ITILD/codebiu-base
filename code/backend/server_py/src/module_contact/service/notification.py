@@ -13,7 +13,7 @@
 
 import logging
 
-from common.config.db import db_manager
+from common.config.db import DaoRel, db_manager
 from common.utils.fastapi_ex.exceptions import BusinessError
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from module_contact.dao.notification import ContactMessageDao, ContactSubscriptionDao
@@ -159,6 +159,7 @@ class NotificationService:
 
     # ################ 站内信自助操作 ################
 
+    @DaoRel(read_only=True)
     async def list_page(
         self, pagination: PaginationParams, user_id: str, is_read: bool | None = None
     ) -> PaginationResponse:

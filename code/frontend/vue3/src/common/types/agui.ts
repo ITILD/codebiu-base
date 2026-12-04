@@ -121,6 +121,8 @@ export interface InteractionSpec {
   title: string
   question: string
   options: InteractionOption[]
+  /** 选项是否多选(clarify 时按所选 label 合并回传) */
+  multiple?: boolean
   /** 是否允许文本输入 */
   allow_text: boolean
   text_placeholder?: string

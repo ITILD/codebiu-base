@@ -1,7 +1,7 @@
 """知识库模块 project 业务逻辑层"""
 
 from sqlmodel.ext.asyncio.session import AsyncSession
-from common.config.db import DaoRel
+from common.config.db import DaoRel, after_commit, in_transaction
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from module_rag.do.project import (
     Project,
@@ -173,7 +173,15 @@ class ProjectService:
         )
 
         # 2. 清理向量表数据(按 project_id 批量删, 容忍向量库未连接)
-        await self.project_document_chunk_dao.vector_delete_by_project_id(project_id)
+        # 向量库属于事务外存储: 提交成功后再删, 回滚时保留(文档仍存在)
+        if in_transaction():
+            after_commit(
+                self.project_document_chunk_dao.vector_delete_by_project_id,
+                project_id,
+            )
+        else:
+            # 显式外部会话场景(事务由调用方负责), 直接清理
+            await self.project_document_chunk_dao.vector_delete_by_project_id(project_id)
 
         # 3. 删项目根文件夹(条目级文档的内容引用随子树删除统一释放)
         if project and project.root_entry_id:
@@ -225,6 +233,7 @@ class ProjectService:
 
         logger.info(f"项目 {project_id} 删除完成")
 
+    @DaoRel
     async def update(
         self, project_id: str, project: ProjectUpdate,
         current_user_id: str | None = None,
@@ -274,6 +283,7 @@ class ProjectService:
         """
         return await self.project_dao.get(project_id)
 
+    @DaoRel(read_only=True)
     async def get_with_my_perms(
         self, project_id: str, current_user_id: str
     ) -> ProjectResponse | None:
@@ -338,6 +348,7 @@ class ProjectService:
             for pid, level in level_by_project.items()
         }
 
+    @DaoRel(read_only=True)
     async def list_paged(
         self, pagination: PaginationParams, kb_category: str | None = None,
         name: str | None = None, is_private: bool | None = None,

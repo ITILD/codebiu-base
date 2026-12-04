@@ -1,5 +1,6 @@
 """知识库模块 chat_message 业务逻辑层"""
 
+from common.config.db import DaoRel
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from module_rag.do.chat_message import ChatMessage, ChatMessageCreate, ChatMessageResponse
 from module_rag.dao.chat_message import ChatMessageDao
@@ -17,6 +18,7 @@ class ChatMessageService:
         """添加聊天消息"""
         return await self.chat_message_dao.add(message)
 
+    @DaoRel(read_only=True)
     async def list_by_conversation(
         self, conversation_id: str, pagination: PaginationParams | None = None, order: str = "asc"
     ) -> PaginationResponse:

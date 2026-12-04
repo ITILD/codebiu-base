@@ -14,6 +14,7 @@
 import logging
 from datetime import datetime, timedelta, timezone
 
+from common.config.db import DaoRel
 from common.utils.fastapi_ex.exceptions import BusinessError, NotFoundError
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from module_task.dao.schedule import TaskScheduleDao
@@ -93,6 +94,7 @@ class TaskScheduleService:
 
     # ################ 查询 ################
 
+    @DaoRel(read_only=True)
     async def list_page(
         self,
         pagination: PaginationParams,

@@ -1,5 +1,6 @@
 """系统主模块 dict_item 业务逻辑层"""
 
+from common.config.db import DaoRel
 from common.utils.db.schema.pagination import InfiniteScrollParams, InfiniteScrollResponse, PaginationParams, PaginationResponse
 from module_main.do.dict_item import DictItem, DictItemCreate, DictItemUpdate
 from module_main.dao.dict_item import DictItemDao
@@ -34,6 +35,7 @@ class DictItemService:
         """根据字典项编码全局获取字典项"""
         return await self.dict_item_dao.get_by_item_code(item_code)
 
+    @DaoRel(read_only=True)
     async def list_by_dict_type(self, type_code: str) -> list[DictItem]:
         """
         根据字典类型编码查询所有字典项
@@ -44,6 +46,7 @@ class DictItemService:
             return []
         return await self.dict_item_dao.list_by_dict_type(dict_type.id)
 
+    @DaoRel(read_only=True)
     async def list_paged(self, pagination: PaginationParams) -> PaginationResponse:
         """分页查询字典项列表"""
         items = await self.dict_item_dao.list_paged(pagination)
@@ -55,6 +58,7 @@ class DictItemService:
         items: list[DictItem] = await self.dict_item_dao.get_scroll(params)
         return InfiniteScrollResponse.create(items, params.limit)
 
+    @DaoRel(read_only=True)
     async def count_by_dict_type(self, type_code: str) -> int:
         """根据字典类型编码统计字典项数量(先按编码查类型, 再按类型ID统计)"""
         dict_type = await self.dict_type_dao.get_by_code(type_code)

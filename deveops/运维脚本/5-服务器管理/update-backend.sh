@@ -9,14 +9,16 @@
 #   - 代码模式走 app/src 外挂挂载，改动立即随容器重启生效，不产生新镜像
 #   - --full 复用 publish.sh main（SKIP_WEB=1），完成镜像打包/远端 load/up
 #   - 前端变更请用 update-frontend.sh
-# 依赖: servers.yaml（main 段）、2-主服务/server_0/deploy.env、本地 Docker
+# 依赖: keys/servers.yaml（或旧 ./servers.yaml）、keys/hosts.env、2-主服务/server_0/deploy.env、本地 Docker
 # ==============================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$(pwd)"
 SCRIPTS_DIR="$(cd "$HERE/.." && pwd)"
 KIT_DIR="$SCRIPTS_DIR/2-主服务"
-FILE="$HERE/servers.yaml"
+# shellcheck disable=SC1091
+source "$HERE/deploy-config.sh"
+FILE="$(resolve_deploy_config "$HERE" || true)"
 MODE=code
 DRY=0
 for a in "$@"; do
@@ -36,41 +38,21 @@ if [ "$MODE" = "full" ]; then
     exit 0
 fi
 
-[ -f "$FILE" ] || { echo "缺少 $FILE：先 cp servers.example.yaml servers.yaml 并填写"; exit 1; }
+[ -n "$FILE" ] && [ -f "$FILE" ] || { echo "缺少服务器清单：请把旧机器的 keys/ 拷过来，或 cp servers.example.yaml keys/servers.yaml 后填写"; exit 1; }
 # shellcheck disable=SC1091
 source "$SCRIPTS_DIR/lib.sh"
 # shellcheck disable=SC1091
 source "${DEPLOY_ENV:-$KIT_DIR/server_0/deploy.env}"
 
-VENV_PY="$SCRIPTS_DIR/../code/backend/server_py/.venv/bin/python"
-[ -x "$VENV_PY" ] && VENV_PY="$(realpath "$VENV_PY")"
-PY=""
-for p in "$VENV_PY" python3 python; do
-    if command -v "$p" >/dev/null 2>&1 && "$p" -c "import yaml" >/dev/null 2>&1; then PY="$p"; break; fi
-done
-[ -n "$PY" ] || die "需要带 PyYAML 的 python"
+# 地址覆盖：keys/hosts.env 优先于清单
+load_host_overrides "$HERE"
+export DEPLOY_HOME="$HERE"
 
-eval "$("$PY" - "$FILE" <<'PYCODE'
-import os, shlex, sys, yaml
-base = os.path.dirname(os.path.abspath(sys.argv[1]))
-data = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
-s = data.get("main") or {}
-ssh = s.get("ssh") or {}
-dep = s.get("deploy") or {}
-def emit(k, v): print(f"{k}={shlex.quote(str('' if v is None else v))}")
-emit("SSH_HOST", ssh.get("host") or s.get("ip") or "")
-emit("SSH_PORT", ssh.get("port") or 22)
-emit("SSH_USER", ssh.get("user") or "root")
-key = str(ssh.get("key") or "")
-if key and not os.path.isabs(key):
-    key = os.path.normpath(os.path.join(base, key))
-emit("SSH_KEY", key)
-emit("REMOTE_DIR", dep.get("dir") or "")
-PYCODE
-)"
+PY="$(resolve_python "$HERE")" || die "需要带 PyYAML 的 python"
+eval "$("$PY" "$HERE/role_env.py" "$FILE" main)"
 
-[ -n "$SSH_HOST" ] || die "servers.yaml 缺少 main.ssh/ip"
-[ -n "$REMOTE_DIR" ] || die "servers.yaml 缺少 main.deploy.dir"
+[ -n "$SSH_HOST" ] || die "服务器清单缺少 main.ssh/ip"
+[ -n "$REMOTE_DIR" ] || die "服务器清单缺少 main.deploy.dir"
 [ -z "$SSH_KEY" ] || [ -f "$SSH_KEY" ] || die "SSH 密钥不存在: $SSH_KEY"
 
 SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -p "$SSH_PORT")

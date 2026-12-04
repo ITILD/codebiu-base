@@ -1,29 +1,50 @@
 # 5-服务器管理
 
-存放「部署到哪台机器」的清单，供 AI IDE / 人工远程发布使用。**真实清单和私钥都不入 Git。**
+存放「部署到哪台机器」的清单，供 AI IDE / 人工远程发布使用。**真实清单、私钥和地址覆盖都不入 Git。**
 
-> 新机器接入看最后一节 [新机器从零接入（AI 部署手册）](#新机器从零接入ai-部署手册)：只有仓库 + `keys/` 也能完成发布与数据库升级。
+- 换电脑 / 换 AI IDE：只要仓库 + `keys/` 目录，脚本即可原样工作。
+- 换服务器地址：只改 `keys/hosts.env`，不用动清单和脚本。
+- 新机器接入看 [新机器从零接入](#新机器从零接入ai-部署手册)，换地址看 [更换服务器地址](#更换服务器地址)。
 
 ## 目录
 
 | 文件 | 是否入库 | 说明 |
 | :--- | :--- | :--- |
-| `servers.example.yaml` | 是 | 字段模板，复制成 `servers.yaml` 后填真实值 |
-| `servers.yaml` | 否 | 真实域名/IP/SSH/部署目录/账号密码 |
-| `keys/` | 否 | SSH 私钥（`chmod 600`），仅 `.gitkeep` 入库 |
-| `check.sh` | 是 | 读取清单逐台测试 SSH 连通性 |
+| `keys/servers.yaml` | **否** | 真实域名/SSH/部署目录/凭据（主清单） |
+| `keys/hosts.env` | **否** | 地址覆盖：`MAIN_HOST` / `TASK_HOST` 及可选 SSH 端口/用户/密钥，优先级最高 |
+| `keys/<ip>` | **否** | SSH 私钥（`chmod 600`），仅 `.gitkeep` 入库 |
+| `servers.example.yaml` | 是 | 清单模板，不含真实地址与密码 |
+| `hosts.env.example` | 是 | 地址覆盖模板，复制成 `keys/hosts.env` 后填真实值 |
+| `deploy-config.sh` | 是 | 公共函数：定位清单/地址覆盖、找 python、跨平台取文件权限 |
+| `role_env.py` | 是 | 解析清单某角色（main/task），输出可 `eval` 的环境变量 |
+| `check.sh` | 是 | 逐台测试 SSH 连通性与远端 docker |
 | `publish.sh` | 是 | 一键发布（deps0/deps1/main/task/all，离线镜像包） |
-| `update-frontend.sh` | 是 | 只构建并发布前端到 47 |
-| `update-backend.sh` | 是 | 只同步后端代码到 47（依赖变化加 `--full`） |
+| `update-frontend.sh` | 是 | 只构建并发布前端到主服务机 |
+| `update-backend.sh` | 是 | 只同步后端代码到主服务机（依赖变化加 `--full`） |
 | `build-app.sh` | 是 | Flutter 打包 Android/iOS → 发布到 `/download/app/` 供自更新 |
+
+> 配置解析优先级：`DEPLOY_CONFIG` 环境变量 > `keys/servers.yaml` > `./servers.yaml`（旧路径，仅兼容）。
+> 地址覆盖 `keys/hosts.env` 优先于清单里的 `ip` / `ssh`。
 
 ## 初始化
 
+**方式 A：从旧电脑迁移（推荐，什么都不用重建）**
+
 ```bash
 cd deveops/运维脚本/5-服务器管理
-cp servers.example.yaml servers.yaml
-chmod 600 servers.yaml
-cp ~/.ssh/id_ed25519 keys/main_server.pem && chmod 600 keys/main_server.pem
+# 把旧电脑的 keys/ 整个目录拷过来（含 servers.yaml、hosts.env、私钥）
+chmod 600 keys/servers.yaml keys/hosts.env keys/*[!.]* 2>/dev/null || true
+./check.sh
+```
+
+**方式 B：在本机从模板新建**
+
+```bash
+cd deveops/运维脚本/5-服务器管理
+mkdir -p keys
+cp servers.example.yaml keys/servers.yaml && chmod 600 keys/servers.yaml   # 填真实域名/SSH/部署目录/凭据
+cp hosts.env.example keys/hosts.env && chmod 600 keys/hosts.env             # 填两台机器地址
+cp ~/.ssh/id_ed25519 keys/main_server.pem && chmod 600 keys/main_server.pem # 私钥按清单里的 key 路径放置
 ./check.sh
 ```
 
@@ -52,18 +73,32 @@ deveops/运维脚本/3-任务队列/build.sh
 
 ## 字段
 
-三台机器各一个顶层键，结构一致：
+清单顶层只有 `main`、`task` 两个角色键 + `deps.credentials`（依赖容器分别跑在这两台机器上，不再有独立 `deps.ip/ssh`）：
 
 - `domain`：主服务已备案域名（启用 HTTPS 必填）
 - `file_domain`：依赖环境文件服务（RustFS S3）HTTPS 域名，建议用主域名子域名
 - `cert_email`：Let's Encrypt 通知邮箱（首次签发用）
-- `ip`：公网 IP
-- `ssh`：`host`（空则用 `ip`）、`port`、`user`、`key`（相对本目录或绝对路径）
-- `deploy.dir`：该套件在目标机的部署目录（对应 `server_0`/`server_1` 子目录下 `deploy.env` 的 `DEPLOY_DIR`）
+- `ip`：公网 IP（可被 `keys/hosts.env` 覆盖）
+- `ssh`：`host`（空则用 `ip`）、`port`、`user`、`key`（相对 `5-服务器管理/` 或绝对路径）
+- `deploy.dir`：该角色在目标机的部署目录（对应 `server_0`/`server_1` 子目录下 `deploy.env` 的 `DEPLOY_DIR`）
 - 其余键为套件参数，与 `server_0`/`server_1` 子目录下 `deploy.env` 同名同义：
-  - `main.deploy`：`nginx_http_port` / `nginx_https_port` / `enable_https` / `server_port`
+  - `main.deploy`：`nginx_http_port` / `nginx_https_port` / `enable_https` / `server_port` / `host_probe_token`
   - `task.deploy`：`replicas` / `concurrency` / `queues` / `host_probe_port` / `host_probe_token`
-  - `deps.services`：各依赖的宿主端口；`deps.credentials`：与 `1-依赖环境/server_0|server_1/.env` 一致
+  - `deps.credentials`：与 `1-依赖环境/server_0|server_1/.env` 一致
+
+地址覆盖 `keys/hosts.env` 支持的变量（写在里面的变量优先于清单）：
+
+```dotenv
+MAIN_HOST=47.94.107.62          # 主服务机地址（当前例值）
+TASK_HOST=112.126.84.138        # 副服务/任务队列机地址（当前例值）
+# 可选，不写则用清单里的 ssh 配置
+MAIN_SSH_PORT=10022
+MAIN_SSH_USER=root
+MAIN_SSH_KEY=keys/47.94.107.62
+TASK_SSH_PORT=10022
+TASK_SSH_USER=root
+TASK_SSH_KEY=keys/112.126.84.138
+```
 
 ## 一键发布（publish.sh，离线镜像包）
 
@@ -71,11 +106,11 @@ deveops/运维脚本/3-任务队列/build.sh
 
 ```bash
 cd deveops/运维脚本/5-服务器管理
-cp servers.example.yaml servers.yaml && chmod 600 servers.yaml   # 填 IP/端口/用户/密钥/部署目录
+# 清单在 keys/servers.yaml，地址在 keys/hosts.env（见「初始化 / 更换服务器地址」）
 ./check.sh                                                      # 先确认两台机 SSH 与 docker 可用
 
-./publish.sh main        # 发布主服务（前端 + 后端）到 main 机器
-./publish.sh task        # 发布任务队列到 task 机器
+./publish.sh main        # 发布主服务（前端 + 后端）到主服务机
+./publish.sh task        # 发布任务队列到副服务机
 ./publish.sh all         # 依次发布
 ./publish.sh main --dry-run   # 只打印动作，不执行远端与打包（首次排查用）
 ```
@@ -96,49 +131,84 @@ cp servers.example.yaml servers.yaml && chmod 600 servers.yaml   # 填 IP/端口
 
 ## 发布流程（AI IDE 按此执行）
 
+> 下面命令里的 `<main.*>` / `<task.*>` 均以 `keys/servers.yaml` 和 `keys/hosts.env` 解析结果为准，**不要写死 IP**。
+> 想先看解析结果：`python3 role_env.py keys/servers.yaml main`（或 `task`）。
+
 ```bash
-# ① 依赖环境：首次把目录拷过去起容器（排除本地数据目录；.env 由 ctl.sh 首次生成或单独传）
-rsync -az --exclude 'data/' -e "ssh -p <port> -i <key>" \
-  deveops/运维脚本/1-依赖环境/ <user>@<deps.ip>:<deps.deploy.dir>/
+# ① 依赖环境：把目录拷过去起容器（排除本地数据目录；.env 由 ctl.sh 首次生成或单独传）
+#    main 机器 = PostgreSQL + Redis；task 机器 = Milvus + RustFS + nginx/certbot
+#    实际推荐直接用 ./publish.sh deps0 / deps1，下面仅示意目录位置
+rsync -az --exclude 'data/' -e "ssh -p <ssh.port> -i <ssh.key>" \
+  deveops/运维脚本/1-依赖环境/ <ssh.user>@<main.ip>:<main.deploy.deps_dir>/
+rsync -az --exclude 'data/' -e "ssh -p <ssh.port> -i <ssh.key>" \
+  deveops/运维脚本/1-依赖环境/ <ssh.user>@<task.ip>:<task.deploy.deps_dir>/
 #  在远端 server_1/.env 填 FILE_DOMAIN/CERT_EMAIL 后先签发文件服务证书，再启动
-ssh -p <port> -i <key> <user>@<deps.ip> "cd <deps.deploy.dir> && ./ctl.sh --role server_1 cert"
+ssh -p <ssh.port> -i <ssh.key> <ssh.user>@<task.ip> "cd <task.deploy.deps_dir> && ./ctl.sh --role server_1 cert"
 
 # ② 主服务：本地构建（镜像+前端+部署目录），再同步 + 启动
-#    源目录 = 2-主服务/server_0/deploy.env 的 DEPLOY_DIR（默认 /home/hrzn/D/a_apps/server_0/server）
+#    本地产物目录 = 2-主服务/server_0/deploy.env 的 DEPLOY_DIR
 deveops/运维脚本/2-主服务/build.sh
-rsync -az --delete -e "ssh -p <port> -i <key>" \
-  /home/hrzn/D/a_apps/codebiu-base/server/ <user>@<main.ip>:<main.deploy.dir>/
+rsync -az --delete -e "ssh -p <ssh.port> -i <ssh.key>" \
+  "<server_0/deploy.env 的 DEPLOY_DIR>/" <ssh.user>@<main.ip>:<main.deploy.dir>/
 #  main.deploy.enable_https=true 时同样先签发证书
-ssh -p <port> -i <key> <user>@<main.ip> "cd <main.deploy.dir> && ./ctl.sh cert"
+ssh -p <ssh.port> -i <ssh.key> <ssh.user>@<main.ip> "cd <main.deploy.dir> && ./ctl.sh cert"
 
 # ③ 任务队列：内部服务，不要暴露公网（默认不配 nginx）
 deveops/运维脚本/3-任务队列/build.sh
-rsync -az --delete -e "ssh -p <port> -i <key>" \
-  /home/hrzn/D/a_apps/server_1/task/ <user>@<task.ip>:<task.deploy.dir>/
-ssh -p <port> -i <key> <user>@<task.ip> "<task.deploy.dir>/ctl.sh up"
+rsync -az --delete -e "ssh -p <ssh.port> -i <ssh.key>" \
+  "<server_1/deploy.env 的 DEPLOY_DIR>/" <ssh.user>@<task.ip>:<task.deploy.dir>/
+ssh -p <ssh.port> -i <ssh.key> <ssh.user>@<task.ip> "<task.deploy.dir>/ctl.sh up"
 ```
 
-只改业务代码、没改依赖时用各套件的 `update.sh` 代替 `build.sh`，再同步 `app/` 目录即可。
+日常更新优先用本目录的 `publish.sh` / `update-frontend.sh` / `update-backend.sh`，它们会自动按清单和 `keys/hosts.env` 解析地址。
 
-依赖起好后，主服务 `config.dev.yaml`（或「系统管理→通用配置」）里的 PostgreSQL / Redis / Milvus 指向 `deps.ip` 与端口，`file_system.endpoint_url` 用 `https://<deps.file_domain>`（不再直连 20006）。
+依赖起好后，主服务 `config.dev.yaml`（或「系统管理→通用配置」）里的 PostgreSQL / Redis / Milvus 指向**对应机器的地址**与端口，`file_system.endpoint_url` 用 `https://<file_domain>`（不再直连 20006）。
 
-> 远程机器需能拉取构建机上已构建好的镜像。镜像不在仓库里：先 `docker save` / `image_manager` 导出，到目标机 `docker load`。
+> 远程机器需能拉取构建机上已构建好的镜像。镜像不在仓库里：`publish.sh` 会先 `docker save` 再 rsync 到目标机 `docker load`。
+
+## 更换服务器地址
+
+主/副服务器地址全部动态解析，**只改 `keys/hosts.env`**，不要改脚本，也不要改 `keys/servers.yaml` 里的 `ip`：
+
+```bash
+cd deveops/运维脚本/5-服务器管理
+vi keys/hosts.env          # 改 MAIN_HOST / TASK_HOST（必要时同时改 *_SSH_PORT/USER/KEY）
+python3 role_env.py keys/servers.yaml main   # 确认解析结果（SSH_HOST/MAIN_IP/TASK_IP/PEER_IP）
+./check.sh                                   # 确认新地址 SSH + docker 可用
+./publish.sh main --dry-run                  # 再干跑确认目标机
+```
+
+切换后按需执行：
+
+```bash
+./publish.sh all        # 全量重新发布到新地址
+# 或只更新：./update-frontend.sh / ./update-backend.sh / ./publish.sh task
+```
+
+> `MAIN_HOST` / `TASK_HOST` 同时用于跨机依赖地址（`PEER_IP`）：主服务的 `config.dev.yaml` 中 Milvus、任务队列的 `MAIN_IP`（PG/Redis）都以它为准。
+> 新地址解析顺序：`keys/hosts.env` > 清单 `ssh.host` > 清单 `ip`。
 
 ## 新机器从零接入（AI 部署手册）
 
-> 适用：在一台**新机器**上，只有本仓库 + `keys/` 目录（两把以 IP 命名的私钥），需要完成部署、更新、数据库升级。
-> `servers.yaml` 与 `keys/*` 不入库，必须按下文重建。
+> 适用：在一台**新机器**上，只有本仓库 + `keys/` 目录，需要完成部署、更新、数据库升级。
+> `keys/servers.yaml`、`keys/hosts.env`、`keys/*` 不入库；有旧电脑就整目录拷 `keys/`，没有则按 C 节重建。
 
 ### A. 前置检查
 
 ```bash
 cd deveops/运维脚本/5-服务器管理
-ls keys/                 # 应看到以两个 IP 命名的私钥(无扩展名)
-chmod 600 keys/*         # 权限必须 600, 否则 ssh 拒绝使用
-docker --version && command -v rsync ssh   # 本机构建与传输依赖
+ls keys/                 # 应有 servers.yaml、hosts.env、私钥（无扩展名）
+chmod 600 keys/servers.yaml keys/hosts.env 2>/dev/null || true
+chmod 600 keys/*[!.]* 2>/dev/null || true    # 私钥权限必须 600，否则 ssh 拒绝使用
+
+# 本机依赖
+docker --version            # 构建镜像/前端
+docker buildx version       # 前端用 BuildKit --output 导出，建议开启
+command -v rsync ssh curl   # 传输与校验
+python3 -c 'import yaml'    # 解析清单需要 PyYAML；缺失: python3 -m pip install pyyaml
 ```
 
-### B. 两台服务器的固定事实（背下来）
+### B. 两台服务器的当前事实（会随 `keys/hosts.env` 变化）
 
 | | server_0（主服务机） | server_1（任务队列机） |
 | :--- | :--- | :--- |
@@ -159,27 +229,29 @@ docker --version && command -v rsync ssh   # 本机构建与传输依赖
 | 内网 IP | `172.20.3.148` | `172.20.157.161` |
 | 内网互访 | ✗ 不通（无对等连接） | ✗ 不通 |
 
-因此**当前所有跨机流量都走公网**：47→112 的 Milvus 是 `http://112.126.84.138:20005`（明文 HTTP），112→47 的 PG/Redis 走 `47.94.107.62:20001/20002`；文件服务走 `https://fs.shiyeji.vip`。实测 PG/Redis/Milvus/RustFS 端口均**公网可达**，靠密码/访问密钥防护。
+因此**当前所有跨机流量都走公网**（下面以当前 47 主 / 112 副为例，换地址后对应替换）：47→112 的 Milvus 是 `http://112.126.84.138:20005`（明文 HTTP），112→47 的 PG/Redis 走 `47.94.107.62:20001/20002`；文件服务走 `https://fs.shiyeji.vip`。实测 PG/Redis/Milvus/RustFS 端口均**公网可达**，靠密码/访问密钥防护。
 
 > 想改内网：在阿里云控制台为两个 VPC 建**对等连接（Peering，同地域免费）**并互放路由，安全组放行对端 VPC 网段 `172.16.0.0/12`，再把两处配置切到内网 IP（47→`172.20.157.161`、112→`172.20.3.148`）。切换前先 `ssh` 测 `/dev/tcp/<内网IP>/端口` 可达。
 > 过渡期至少把安全组来源从 `0.0.0.0/0` 收紧为对端公网 IP（PG/Redis/Milvus/RustFS 不必对全网开放）。
 
-### C. 重建 servers.yaml
+### C. 重建清单与地址（无旧 `keys/` 时）
 
 ```bash
 cd deveops/运维脚本/5-服务器管理
-cp servers.example.yaml servers.yaml && chmod 600 servers.yaml
+mkdir -p keys
+cp servers.example.yaml keys/servers.yaml && chmod 600 keys/servers.yaml
+cp hosts.env.example keys/hosts.env && chmod 600 keys/hosts.env
 ```
 
-把下面内容写入 `servers.yaml`（**credentials 三项密码不在仓库里，向用户索取**，必须与 `1-依赖环境/server_0|server_1/.env` 一致）：
+`keys/servers.yaml` 按下面结构填写（**密码/密钥不在仓库里，向用户索取**，必须与 `1-依赖环境/server_0|server_1/.env` 一致；`ip` 可留占位，真实地址由 `keys/hosts.env` 覆盖）：
 
 ```yaml
 main:
-  name: "47 主服务"
-  ip: 47.94.107.62
+  name: "主服务"
+  ip: 1.2.3.4                        # 当前例值，实际由 MAIN_HOST 覆盖
   domain: shiyeji.vip
   cert_email: i@wx1s.com
-  ssh: { port: 10022, user: root, key: keys/47.94.107.62 }
+  ssh: { port: 10022, user: root, key: keys/main_server.pem }
   deploy:
     dir: /home/here/D/a_app/codebiu/server
     deps_dir: /home/here/D/a_app/codebiu/deps
@@ -189,11 +261,11 @@ main:
     server_port: 3001
 
 task:
-  name: "112 任务队列"
-  ip: 112.126.84.138
+  name: "任务队列"
+  ip: 5.6.7.8                        # 当前例值，实际由 TASK_HOST 覆盖
   file_domain: fs.shiyeji.vip
   cert_email: i@wx1s.com
-  ssh: { port: 10022, user: root, key: keys/112.126.84.138 }
+  ssh: { port: 10022, user: root, key: keys/task_server.pem }
   deploy:
     dir: /home/here/D/a_app/codebiu/task
     deps_dir: /home/here/D/a_app/codebiu/deps
@@ -212,12 +284,25 @@ deps:
     milvus_password: "<向用户索取>"
 ```
 
-> 注意：`publish.sh` 实际按 `main/task` 各自的 `deploy.dir` 与 `deploy.deps_dir` 定位目录（见脚本 `role_env`），`deps` 顶层只提供 `credentials`。`servers.example.yaml` 中的顶层 `deps.ip/ssh` 为旧写法，照上面模板写即可。
+`keys/hosts.env`（**换服务器只改这里**）：
+
+```dotenv
+MAIN_HOST=47.94.107.62          # 当前主服务器
+TASK_HOST=112.126.84.138        # 当前副服务/任务队列机
+MAIN_SSH_PORT=10022
+MAIN_SSH_USER=root
+MAIN_SSH_KEY=keys/main_server.pem
+TASK_SSH_PORT=10022
+TASK_SSH_USER=root
+TASK_SSH_KEY=keys/task_server.pem
+```
+
+> `servers.yaml` 里 `ssh.key` 相对 `5-服务器管理/` 解析（`keys/xxx` 或 `xxx` 均可找到）；`deps` 顶层只提供 `credentials`，依赖容器分别跑在 main / task 两台机器上。
 
 ### D. 验证连通
 
 ```bash
-./check.sh        # 逐台 ssh 测试 + docker 可用性; 两个 IP 都 OK 才继续
+./check.sh        # 逐台 ssh 测试 + docker 可用性; 两个地址都 OK 才继续
 ```
 
 ### E. 操作速查（我要做什么 → 命令）
@@ -225,32 +310,36 @@ deps:
 | 目标 | 命令 | 说明 |
 | :--- | :--- | :--- |
 | **首次全量部署** | `./publish.sh all` | deps0 → deps1 → main → task 顺序发布；首次需 `--init-config` 或先放好 `app/config.dev.yaml` |
-| 只发依赖环境 | `./publish.sh deps0` / `./publish.sh deps1` | 47 的 PG/Redis；112 的 Milvus/RustFS/nginx/attu |
+| 只发依赖环境 | `./publish.sh deps0` / `./publish.sh deps1` | 主服务机的 PG/Redis；副服务机的 Milvus/RustFS/nginx/attu |
 | 只发主服务（含前端） | `./publish.sh main` | 构建前端+后端镜像 → 同步 → load → up |
-| **只更新前端** | `./update-frontend.sh` | 本地 `npm run build` → rsync `nginx/html` → reload nginx，**不重启后端** |
+| **只更新前端** | `./update-frontend.sh` | 容器内构建前端 → rsync `nginx/html` → 原子切换，**不重启后端** |
 | **只更新后端代码** | `./update-backend.sh` | rsync `app/src` `public` `alembic` → `./ctl.sh restart server`；依赖未变时最快 |
 | 后端依赖变化 | `./update-backend.sh --full` | 重新打镜像（内部 `SKIP_WEB=1 publish.sh main --init-config`） |
-| 只发任务队列 | `./publish.sh task` | 112 的 worker/beat/host_probe |
+| 只发任务队列 | `./publish.sh task` | 副服务机的 worker/beat/host_probe |
 | 干跑检查 | 任意脚本加 `--dry-run` | 只打印动作，不碰远端 |
-| 签发/续期证书 | 远端 `./ctl.sh cert` | 47 主域名、112 文件域名各一次 |
+| 签发/续期证书 | 远端 `./ctl.sh cert` | 主域名、文件域名各一次 |
 
 ```bash
 # 常用组合: 改了后端代码 + 表结构
 ./update-backend.sh                      # 同步代码并重启
-ssh -p 10022 -i keys/47.94.107.62 root@47.94.107.62 \
-  "cd /home/here/D/a_app/codebiu/server && \
-   docker exec codebiu-server-server .venv/bin/python -m alembic upgrade head"
+# 连接信息按 keys/hosts.env 动态解析，不写死 IP
+eval "$(python3 role_env.py keys/servers.yaml main)"
+SSH_OPTS=(-p "$SSH_PORT"); [ -n "$SSH_KEY" ] && SSH_OPTS+=(-i "$SSH_KEY")
+ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" \
+  "cd '$REMOTE_DIR' && docker exec codebiu-server-server .venv/bin/python -m alembic upgrade head"
 ```
 
 ### F. 数据库检查与升级（每次改表必做）
 
-数据库在 **47 的容器 `codebiu-deps-0-postgres`**，Alembic 在 **应用容器 `codebiu-server-server`** 内执行（代码与 `alembic.ini` 均已外挂）。
+数据库在**主服务机的容器 `codebiu-deps-0-postgres`**，Alembic 在**应用容器 `codebiu-server-server`** 内执行（代码与 `alembic.ini` 均已外挂）。
 
 **① 检查（只读，随时可跑）**
 
 ```bash
-ssh -p 10022 -i keys/47.94.107.62 root@47.94.107.62
-cd /home/here/D/a_app/codebiu/server
+eval "$(python3 role_env.py keys/servers.yaml main)"
+SSH_OPTS=(-p "$SSH_PORT"); [ -n "$SSH_KEY" ] && SSH_OPTS+=(-i "$SSH_KEY")
+ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST"
+cd "$REMOTE_DIR"
 docker exec codebiu-server-server .venv/bin/python -m alembic current   # 当前版本
 docker exec codebiu-server-server .venv/bin/python -m alembic heads     # 代码里的最新版本
 ```
@@ -287,12 +376,44 @@ curl -s http://127.0.0.1:3001/docs >/dev/null && echo OK
 
 ### G. AI 操作红线
 
-1. **绝不**把 `servers.yaml`、`keys/*` 的内容输出到对话/日志/提交；需要引用时只写路径
-2. **绝不** `git add` 本目录的 `servers.yaml` / `keys/`（已被 `.gitignore` 双重排除，仍不要 `-f`）
+1. **绝不**把 `keys/servers.yaml`、`keys/hosts.env`、`keys/*` 的内容输出到对话/日志/提交；需要引用时只写路径
+2. **绝不** `git add` 本目录的 `keys/` 或旧 `servers.yaml`（已被 `.gitignore` 双重排除，仍不要 `-f`）
 3. 破坏性操作（`down`、`--delete` 同步、`pg_restore --clean`、`alembic downgrade`）执行前**先向用户确认**
 4. 任何 `alembic upgrade` 前必须先 `pg_dump` 备份，并确认 `alembic heads` 唯一
 5. 改表前先问清：是否已生成迁移脚本？是否已评审 `downgrade`？删列是否已导出数据？
 6. 远端操作失败时先看日志（`./ctl.sh logs server` / `docker logs`），不要盲目重试或改库
+
+### H. 首次从零部署的前置清单
+
+**本机（构建机）**
+
+- Docker + Compose 插件；`docker buildx version` 可用（前端用 `--output` 导出）
+- `rsync`、`ssh`、`curl`、`git`
+- `python3` + PyYAML（`python3 -c 'import yaml'`），否则 `cp servers.example.yaml` 后脚本无法解析
+- 能免密登录两台服务器（密钥在 `keys/`，权限 600）
+
+**两台服务器**
+
+- 已安装 Docker，`docker compose version` 可用；当前用户有权执行 docker（`./check.sh` 会验证）
+- 清单里的 `deploy.dir`、`deps_dir` 父目录存在且可写（首次 `mkdir -p` 即可）
+- 基础镜像：主服务机需要 `nginx:alpine`、`certbot/certbot`（本机有会被 `publish.sh` 一并 `docker save`；否则远端需能拉取或预置）
+- 时钟同步（`timedatectl`），避免 TLS 与 token 校验异常
+
+**网络与 DNS**
+
+| 机器 | 需放行端口 | DNS |
+| :--- | :--- | :--- |
+| 主服务机 | SSH（如 `10022`）、`80`、`443`；PG `20001`、Redis `20002` **仅对副服务机 IP** | `domain` A 记录 → `MAIN_HOST` |
+| 副服务机 | SSH（如 `10022`）、`80`、`443`；Milvus `20005` **仅对主服务机 IP**；RustFS `20006` 默认仅本机，经 nginx 文件域名访问 | `file_domain` A 记录 → `TASK_HOST` |
+
+首次签证书要求域名已解析且公网 80 可达；安全组不要对 `0.0.0.0/0` 开放数据库/向量库端口。
+
+**凭据一致性（最容易踩坑）**
+
+- `keys/servers.yaml` 的 `deps.credentials` 必须与 `1-依赖环境/server_0/.env`、`server_1/.env` 一致
+- `task.deploy.host_probe_token` 会写入任务队列 `.env` 的 `HOST_PROBE_TOKEN`，与主服务端探测配置需一致（`main.deploy.host_probe_token` 当前未使用）
+- 首次发布顺序：`./publish.sh deps0` → `./publish.sh deps1`（先 `./ctl.sh --role server_1 cert`）→ `./publish.sh main --init-config` → `./publish.sh task`
+- `--init-config` 会把本地 `app/config*.yaml` 推到远端，执行前先把其中的 PG/Redis/Milvus/文件服务地址改成 `keys/hosts.env` 对应的真实地址
 
 ## 移动端打包与分发（build-app.sh）
 
@@ -313,7 +434,7 @@ cd deveops/运维脚本/5-服务器管理
 ./build-app.sh --android-only --bump 0.1.1+2 --notes "修复登录" --notes "新增生活三件套"
 ```
 
-脚本做的事：改 pubspec 版本（`--bump`）→ `flutter build apk --release` → 计算 SHA-256 → 生成 `latest.json` 与 iOS `manifest.plist` → rsync 到 47 的 `nginx/download/app/` → 校验清单（含 content-type 与 JSON 字段，防止 SPA 回落造成的假 200）。
+脚本做的事：改 pubspec 版本（`--bump`）→ `flutter build apk --release` → 计算 SHA-256 → 生成 `latest.json` 与 iOS `manifest.plist` → rsync 到主服务机的 `nginx/download/app/`（地址按 `keys/hosts.env` 解析）→ 校验清单（含 content-type 与 JSON 字段，防止 SPA 回落造成的假 200）。
 
 | 参数 | 说明 |
 | :--- | :--- |
@@ -356,6 +477,7 @@ cd deveops/运维脚本/5-服务器管理
 
 ## 安全
 
-- `servers.yaml`、`keys/*`、`known_hosts` 已在本目录 `.gitignore` 和仓库根 `.gitignore` 双重排除。
+- `keys/`（含 `servers.yaml`、`hosts.env`、私钥）、旧根 `servers.yaml`、`known_hosts` 已在本目录 `.gitignore` 和仓库根 `.gitignore` 双重排除。
+- `hosts.env.example`、`servers.example.yaml` 只是模板，不含真实地址与密码，可安全入库。
 - 建议为部署单独建 SSH 密钥，只授部署所需目录权限，用完可吊销。
-- 该清单等价于服务器密码本，不要贴到聊天、工单或截图里。
+- 该目录（尤其 `keys/`）等价于服务器密码本，不要贴到聊天、工单或截图里。

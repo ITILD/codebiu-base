@@ -1,70 +1,64 @@
 # ==============================================================================
-# 服务器清单模板
-#   cp servers.example.yaml servers.yaml && chmod 600 servers.yaml
-# servers.yaml 含真实 IP / 账号 / 密钥路径，已加入 .gitignore，不会提交到 Git。
-# 每台机器的 ssh 段与各套件 server_0/server_1 下 deploy.env 的部署目录保持一致即可。
+# 服务器清单模板（可提交到 Git，不含任何真实地址/密钥/密码）
+#
+# 使用方式（新电脑）：
+#   1) 把旧电脑的 keys/ 目录整体拷贝过来（含 SSH 私钥、servers.yaml、hosts.env）
+#      或在本机执行：
+#        cp servers.example.yaml keys/servers.yaml
+#        chmod 600 keys/servers.yaml
+#        再按下方结构填写真实值
+#   2) 服务器地址优先读 keys/hosts.env（MAIN_HOST / TASK_HOST），
+#      换 IP 只改 hosts.env，无需改本清单
+#   3) ./check.sh 验证两台机器 SSH 与 docker
+#
+# 解析优先级：keys/servers.yaml > ./servers.yaml（旧路径，兼容保留）
 # ==============================================================================
 
-# ---------------- 主服务 + 前端（2-主服务） ----------------
+# ---------------- 主服务（47 主服务器：前端 + API + PostgreSQL + Redis） ----------------
 main:
-  name: 主服务
-  domain: app.example.com          # 已备案域名；启用 HTTPS 时必填
-  cert_email: you@example.com      # Let's Encrypt 通知邮箱（./ctl.sh cert 用）
-  ip: 1.2.3.4
+  name: "主服务"
+  ip: 1.2.3.4                       # 会被 keys/hosts.env 的 MAIN_HOST 覆盖
+  domain: app.example.com           # 已备案域名；启用 HTTPS 时必填
+  cert_email: you@example.com       # Let's Encrypt 通知邮箱
   ssh:
-    host: 1.2.3.4                  # 留空则用 ip
     port: 22
     user: root
-    key: keys/main_server.pem      # 相对本目录；也可写绝对路径
+    key: keys/main_server.pem       # 相对 5-服务器管理/ 目录；也可写绝对路径
   deploy:
-    dir: /home/hrzn/D/a_apps/codebiu-base/server
-    nginx_http_port: 3002
+    dir: /home/here/D/a_app/codebiu/server      # 主服务在目标机的部署目录
+    deps_dir: /home/here/D/a_app/codebiu/deps   # 依赖环境目录（PG + Redis）
+    nginx_http_port: 80
     nginx_https_port: 443
     enable_https: true
     server_port: 3001
+    host_probe_token: ""
 
-# ---------------- 任务队列（3-任务队列） ----------------
+# ---------------- 副服务 / 任务队列（worker / beat / host_probe + Milvus + RustFS） ----------------
 task:
-  name: 任务队列
-  ip: 5.6.7.8
+  name: "任务队列"
+  ip: 5.6.7.8                       # 会被 keys/hosts.env 的 TASK_HOST 覆盖
+  file_domain: fs.example.com       # 文件服务（RustFS S3）HTTPS 域名
+  cert_email: you@example.com
   ssh:
-    host: 5.6.7.8
     port: 22
     user: root
     key: keys/task_server.pem
   deploy:
-    dir: /home/hrzn/D/a_apps/codebiu-base/task
-    replicas: 2                    # 副本数
-    concurrency: 2                 # 单副本并发
-    queues: task_queue,q_interactive
+    dir: /home/here/D/a_app/codebiu/task        # 任务队列部署目录
+    deps_dir: /home/here/D/a_app/codebiu/deps   # 依赖环境目录（Milvus + RustFS）
+    replicas: 1
+    concurrency: 2
+    queues: "task_queue,q_interactive"
     host_probe_port: 8700
-    host_probe_token: change-me
+    host_probe_token: "change-me"
 
-# ---------------- 依赖环境（1-依赖环境） ----------------
+# ---------------- 依赖环境凭据（与 1-依赖环境/server_0|server_1/.env 保持一致） ----------------
+# 注意：deps 在本清单中只提供密码/密钥，不再有独立的 ip/ssh；
+#       依赖容器分别部署在 main（server_0）与 task（server_1）两台机器上。
 deps:
-  name: 依赖环境
-  file_domain: fs.example.com      # 文件服务（RustFS S3）HTTPS 域名，建议用主域名子域名
-  cert_email: you@example.com
-  ip: 9.10.11.12
-  ssh:
-    host: 9.10.11.12
-    port: 22
-    user: root
-    key: keys/deps_server.pem
-  deploy:
-    dir: /home/hrzn/D/a_apps/codebiu-base/deps
-  services:                        # 宿主端口，需与 1-依赖环境/server_0|server_1/.env 一致
-    postgres: 20001
-    redis: 20002
-    milvus: 20005
-    rustfs: 20006                  # 仅 127.0.0.1；公网走 file_domain 的 HTTPS
-    rustfs_console: 20007          # 仅 127.0.0.1（SSH 隧道访问）
-    nginx_http: 80                 # 证书签发要求公网可达
-    nginx_https: 443
-  credentials:                     # 与 1-依赖环境/server_0|server_1/.env 保持一致
-    postgres_user: postgres
-    postgres_password: change-me
-    postgres_db: codebiu
-    redis_password: change-me
-    rustfs_access_key: rustfsadmin
-    rustfs_secret_key: change-me
+  credentials:
+    pg_password: "change-me"
+    redis_password: "change-me"
+    rustfs_access_key: "rustfsadmin"
+    rustfs_secret_key: "change-me"
+    milvus_password: "Milvus@2025root"

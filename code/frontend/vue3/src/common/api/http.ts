@@ -186,7 +186,10 @@ class HttpClient {
     if (redirectingToLogin) return;
     redirectingToLogin = true;
     console.warn('登录会话已过期, 请重新登录');
-    window.location.replace('/?login=1');
+    // 保留当前页面(含邀请 token), 登录成功后回跳
+    const current = window.location.pathname + window.location.search;
+    const redirect = current && current !== '/' ? `&redirect=${encodeURIComponent(current)}` : '';
+    window.location.replace(`/?login=1${redirect}`);
   }
 
   // 响应拦截器

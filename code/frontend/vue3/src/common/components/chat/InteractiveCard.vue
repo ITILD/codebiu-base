@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 用户交互卡片(AG-UI CUSTOM rag.interaction):
 // - clarify 澄清: 意图分析判定信息不足, 请求用户补充关键信息
+//   (支持 options 单选/多选 + 自由文本, 即"输入框转多选 + 自定义输入")
 // - knowledge_gap 知识缺口: 检索零命中, 用户可补充内容/直接AI回答/换问法重检
 // 已响应后收起为紧凑态(问题 + 响应摘要), 历史恢复时同样只读展示
 import { computed, ref } from 'vue'
@@ -27,10 +28,24 @@ const emit = defineEmits<{
 const kind = computed<InteractionKind>(() => props.interaction.spec.kind)
 const isClarify = computed(() => kind.value === 'clarify')
 
-/** knowledge_gap 当前选中的选项值(supplement/answer_directly/rephrase) */
+/** clarify 多选: 复选框式选项, 提交时把所选 label 与文本合并回传 */
+const isMultiSelect = computed(
+  () => isClarify.value
+    && !!props.interaction.spec.multiple
+    && props.interaction.spec.options.length > 0,
+)
+
+/** knowledge_gap 当前选中的选项值(supplement/answer_directly/rephrase) / clarify 单选值 */
 const selectedOption = ref('')
+/** clarify 多选值 */
+const selectedValues = ref<string[]>([])
 const textValue = ref('')
 const submitting = ref(false)
+
+/** 是否已有选项选择 */
+const hasSelection = computed(() =>
+  isMultiSelect.value ? selectedValues.value.length > 0 : !!selectedOption.value,
+)
 
 /** 是否需要文本输入才可提交 */
 const needText = computed(() => {
@@ -41,10 +56,44 @@ const needText = computed(() => {
 /** 提交按钮禁用条件 */
 const cannotSubmit = computed(() => {
   if (props.disabled || props.interaction.responded || submitting.value) return true
-  if (!isClarify.value && !selectedOption.value) return true
+  if (isClarify.value) {
+    // 澄清: 选项或文本至少提供一项
+    return !hasSelection.value && !textValue.value.trim()
+  }
+  if (!selectedOption.value) return true
   if (needText.value && !textValue.value.trim()) return true
   return false
 })
+
+const isOptionSelected = (value: string) =>
+  isMultiSelect.value ? selectedValues.value.includes(value) : selectedOption.value === value
+
+/** 点击选项: 多选切换, 单选互斥(再次点击可取消) */
+const toggleOption = (value: string) => {
+  if (props.disabled || submitting.value) return
+  if (isMultiSelect.value) {
+    selectedValues.value = selectedValues.value.includes(value)
+      ? selectedValues.value.filter((v) => v !== value)
+      : [...selectedValues.value, value]
+    return
+  }
+  selectedOption.value = selectedOption.value === value ? '' : value
+}
+
+/** 提交值: 所选选项 label(按选项顺序) + 自定义文本, 以中文分号拼接 */
+const buildValue = (): string => {
+  const parts: string[] = []
+  const options = props.interaction.spec.options
+  if (isMultiSelect.value) {
+    parts.push(...options.filter((o) => selectedValues.value.includes(o.value)).map((o) => o.label))
+  } else if (isClarify.value && selectedOption.value) {
+    const hit = options.find((o) => o.value === selectedOption.value)
+    parts.push(hit?.label ?? selectedOption.value)
+  }
+  const text = textValue.value.trim()
+  if (text) parts.push(text)
+  return parts.join('；')
+}
 
 const doSubmit = () => {
   if (cannotSubmit.value) return
@@ -53,7 +102,7 @@ const doSubmit = () => {
     ? {
         interaction_id: props.interaction.spec.interaction_id,
         action: 'submit',
-        value: textValue.value.trim(),
+        value: buildValue(),
       }
     : {
         interaction_id: props.interaction.spec.interaction_id,
@@ -114,6 +163,7 @@ const responseSummary = computed(() => {
         <component :is="isClarify ? ChatDotRound : Warning" />
       </el-icon>
       <span>{{ interaction.spec.title }}</span>
+      <span v-if="isMultiSelect" class="text-[11px] font-normal text-note-sub">（可多选，也可自定义补充）</span>
     </div>
 
     <!-- 问题 -->
@@ -121,15 +171,15 @@ const responseSummary = computed(() => {
       {{ interaction.spec.question }}
     </div>
 
-    <!-- knowledge_gap: 选项列表 -->
-    <div v-if="!isClarify && interaction.spec.options.length" class="px-3 pb-2 flex flex-col gap-1.5">
+    <!-- 选项列表: clarify 与 knowledge_gap 共用(多选时复选框式切换) -->
+    <div v-if="interaction.spec.options.length" class="px-3 pb-2 flex flex-col gap-1.5">
       <button
         v-for="opt in interaction.spec.options"
         :key="opt.value"
         class="opt-btn flex items-center gap-2 px-2.5 py-2 border border-solid rounded-note-sm bg-transparent text-left cursor-pointer note-transition"
-        :class="{ selected: selectedOption === opt.value }"
+        :class="{ selected: isOptionSelected(opt.value) }"
         :disabled="disabled || submitting"
-        @click="selectedOption = opt.value"
+        @click="toggleOption(opt.value)"
       >
         <el-icon :size="13" class="shrink-0 mt-px"><ArrowRight /></el-icon>
         <span class="min-w-0">
@@ -139,9 +189,9 @@ const responseSummary = computed(() => {
       </button>
     </div>
 
-    <!-- 文本输入(澄清类必显示; knowledge_gap 选择后显示) -->
+    <!-- 文本输入(澄清类常显; knowledge_gap 选择后显示) -->
     <div
-      v-if="interaction.spec.allow_text && (isClarify || selectedOption)"
+      v-if="interaction.spec.allow_text && (isClarify || hasSelection)"
       class="px-3 pb-2"
     >
       <el-input

@@ -40,27 +40,16 @@ class LifeDao:
         keyword: str = "",
         offset: int = 0,
         limit: int = 20,
+        group_id: str | None = None,
         session: AsyncSession | None = None,
     ):
         """分页查询
 
+        - 群组(group_id 非空): 返回群组内所有成员共享的记录(成员校验在服务层)
         - 博客: scope=mine 本人全部; scope=public 已发布(公开广场)
-        - 日程/记账: 纯个人数据, scope 参数忽略, 恒按属主过滤
-        - keyword: 匹配标题/摘要/备注/类别(按各模型存在的字段)
+        - 日程/记账: 默认按属主过滤; keyword 匹配标题/摘要/备注/类别
         """
-        conditions = []
-        if scope == "public" and self.model is LifeBlogPost:
-            conditions.append(LifeBlogPost.is_public == True)  # noqa: E712
-        else:
-            conditions.append(self.model.owner_user_id == user_id)
-        if keyword:
-            like = f"%{keyword}%"
-            fields = [
-                getattr(self.model, f)
-                for f in ("title", "summary", "note", "category", "content_md")
-                if hasattr(self.model, f)
-            ]
-            conditions.append(or_(*[f.contains(like) for f in fields]))
+        conditions = self._conditions(user_id, scope, keyword, group_id)
         # 排序: 博客按更新时间倒序; 日程按日期正序(便于分组); 记账按发生日期倒序
         if self.model is LifeScheduleEvent:
             order_cols = (LifeScheduleEvent.event_date.asc(), LifeScheduleEvent.start_time.asc())
@@ -73,18 +62,19 @@ class LifeDao:
         )
         return list((await session.exec(statement)).all())
 
-    @DaoRel
-    async def count(
-        self,
-        user_id: str,
-        scope: str = "mine",
-        keyword: str = "",
-        session: AsyncSession | None = None,
-    ) -> int:
-        """统计与 list_page 同口径的总数"""
+    def _conditions(self, user_id: str, scope: str, keyword: str, group_id: str | None):
+        """列表/统计共用的过滤条件(群组优先, 其次公开广场/属主)"""
         conditions = []
-        if scope == "public" and self.model is LifeBlogPost:
-            conditions.append(LifeBlogPost.is_public == True)  # noqa: E712
+        if group_id:
+            conditions.extend([
+                self.model.group_id == group_id,
+                self.model.is_private == False,  # noqa: E712  隐秘内容不进入群组
+            ])
+        elif scope == "public" and self.model is LifeBlogPost:
+            conditions.extend([
+                LifeBlogPost.is_public == True,  # noqa: E712
+                LifeBlogPost.is_private == False,  # noqa: E712
+            ])
         else:
             conditions.append(self.model.owner_user_id == user_id)
         if keyword:
@@ -95,6 +85,19 @@ class LifeDao:
                 if hasattr(self.model, f)
             ]
             conditions.append(or_(*[f.contains(like) for f in fields]))
+        return conditions
+
+    @DaoRel
+    async def count(
+        self,
+        user_id: str,
+        scope: str = "mine",
+        keyword: str = "",
+        group_id: str | None = None,
+        session: AsyncSession | None = None,
+    ) -> int:
+        """统计与 list_page 同口径的总数"""
+        conditions = self._conditions(user_id, scope, keyword, group_id)
         statement = select(func.count()).select_from(self.model).where(*conditions)
         return (await session.exec(statement)).one()
 
@@ -113,14 +116,41 @@ class LifeDao:
         await session.flush()
 
     @DaoRel
+    async def schedule_on_date(
+        self, group_id: str, event_date: str, session: AsyncSession | None = None
+    ) -> list:
+        """群组某天的全部日程(用于时间冲突检测)"""
+        statement = (
+            select(LifeScheduleEvent)
+            .where(
+                LifeScheduleEvent.group_id == group_id,
+                LifeScheduleEvent.event_date == event_date,
+                LifeScheduleEvent.is_private == False,  # noqa: E712
+            )
+            .order_by(LifeScheduleEvent.start_time.asc())
+        )
+        return list((await session.exec(statement)).all())
+
+    @DaoRel
     async def account_summary(
         self,
         user_id: str,
         month: str = "",
+        group_id: str | None = None,
         session: AsyncSession | None = None,
     ) -> list:
-        """记账按月分组聚合(kind/category 维度, 服务层再汇总; 纯个人数据)"""
-        conditions = [LifeAccountRecord.owner_user_id == user_id]
+        """记账按月分组聚合(kind/category 维度, 服务层再汇总)
+
+        group_id 非空时统计整个群组的共享流水, 否则仅本人。
+        """
+        conditions = []
+        if group_id:
+            conditions.extend([
+                LifeAccountRecord.group_id == group_id,
+                LifeAccountRecord.is_private == False,  # noqa: E712
+            ])
+        else:
+            conditions.append(LifeAccountRecord.owner_user_id == user_id)
         if month:
             conditions.append(LifeAccountRecord.occurred_date.startswith(month))
         statement = (
@@ -134,8 +164,28 @@ class LifeDao:
         )
         return list((await session.exec(statement)).all())
 
+    @DaoRel
+    async def account_summary_by_owner(
+        self,
+        group_id: str,
+        month: str = "",
+        session: AsyncSession | None = None,
+    ) -> list:
+        """群组记账按成员聚合(用于共享空间的成员分摊展示)"""
+        conditions = [
+            LifeAccountRecord.group_id == group_id,
+            LifeAccountRecord.is_private == False,  # noqa: E712
+        ]
+        if month:
+            conditions.append(LifeAccountRecord.occurred_date.startswith(month))
+        statement = (
+            select(
+                LifeAccountRecord.owner_user_id,
+                LifeAccountRecord.kind,
+                func.sum(LifeAccountRecord.amount),
+            )
+            .where(*conditions)
+            .group_by(LifeAccountRecord.owner_user_id, LifeAccountRecord.kind)
+        )
+        return list((await session.exec(statement)).all())
 
-# 三资源单例
-blog_dao = LifeDao(LifeBlogPost)
-schedule_dao = LifeDao(LifeScheduleEvent)
-account_dao = LifeDao(LifeAccountRecord)

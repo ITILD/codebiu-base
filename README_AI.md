@@ -43,6 +43,22 @@
 
 同一规则只在一层写详细内容；本文件只做摘要 + 链接。
 
+### 2.1 AI IDE 开箱即用入口
+
+不同 AI IDE 读取的入口文件不同，仓库根已放置指针文件，全部指向本文件（只做摘要 + 链接，不重复定义规则）：
+
+| AI IDE / 工具 | 入口文件 |
+| :--- | :--- |
+| 通用 Agent 协议（Codex / Windsurf / Zed 等） | [AGENTS.md](AGENTS.md) |
+| Claude Code | [CLAUDE.md](CLAUDE.md) |
+| GitHub Copilot | [.github/copilot-instructions.md](.github/copilot-instructions.md) |
+| Cursor | [.cursor/rules/project.mdc](.cursor/rules/project.mdc) |
+| Trae | [.trae/rules/project_rules.md](.trae/rules/project_rules.md) |
+
+新增或修改规则时，只改本文件与各端 `README_AI.md`；指针文件保持「入口 + 最关键的硬约束」，不复制完整规则。
+
+5 个指针文件共用同一份极简模板（一句话定位 + 三条开工门禁 + 不可破的红线 + 端规则链接），正文除相对路径外保持一致。**改规则只改本文件；只有入口约定本身变化时，才需同步这 5 个文件。**
+
 ## 3. 工作流：文档先行，代码后行
 
 ```

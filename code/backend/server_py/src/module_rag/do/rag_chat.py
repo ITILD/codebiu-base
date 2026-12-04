@@ -128,6 +128,7 @@ class InteractionSpec(BaseModel):
     options: list[InteractionOption] = Field(
         default_factory=list, description="候选项(空则纯文本输入)"
     )
+    multiple: bool = Field(False, description="选项是否支持多选(多选时按所选 label 合并回传)")
     allow_text: bool = Field(True, description="是否允许自由文本输入")
     text_placeholder: str = Field("", description="文本输入占位提示")
     context: dict = Field(default_factory=dict, description="附加上下文(检索语句/结果数等)")

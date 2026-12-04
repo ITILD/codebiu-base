@@ -7,7 +7,7 @@
        IntersectionObserver 进入视口播放一次; 整株生长时长在 prepare 中归一化(≈3s 长完, 与卡片大小无关) -->
   <div
     ref="rootEl"
-    class="ink-branch pointer-events-none absolute z-[1] -top-4 -right-2 md:-top-6 md:-right-6 w-[54%]"
+    class="ink-branch pointer-events-none absolute z-[25] top-0 right-0 md:-top-6 md:-right-6 w-[54%]"
     :style="{ height: `${boxH}%` }"
     aria-hidden="true"
   >

@@ -17,7 +17,7 @@
 #   --keep-images   目标机 load 后保留镜像包
 #   --dry-run       只打印动作，不执行远端命令与镜像打包
 #
-# 依赖: servers.yaml（cp servers.example.yaml servers.yaml 后填写）
+# 依赖: keys/servers.yaml（或旧 ./servers.yaml）+ keys/hosts.env（地址覆盖）
 # 配置: 以 code/backend/server_py/config.dev.yaml 为模板，按角色改写数据库/
 #       向量库/文件服务地址后随部署目录一起发布（不新增仓库内的密钥文件）
 # ==============================================================================
@@ -26,7 +26,9 @@ cd "$(dirname "$0")"
 HERE="$(pwd)"
 SCRIPTS_DIR="$(cd "$HERE/.." && pwd)"
 ROOT_DIR="$(cd "$SCRIPTS_DIR/../.." && pwd)"
-FILE="$HERE/servers.yaml"
+# shellcheck disable=SC1091
+source "$HERE/deploy-config.sh"
+FILE="$(resolve_deploy_config "$HERE" || true)"
 CONFIG_SRC="$ROOT_DIR/code/backend/server_py/config.dev.yaml"
 
 log()  { echo -e "\033[32m==>\033[0m $*"; }
@@ -52,74 +54,20 @@ for arg in "$@"; do
     esac
 done
 [ -n "$ROLE" ] || { usage; exit 1; }
-[ -f "$FILE" ] || die "缺少 $FILE：先 cp servers.example.yaml servers.yaml 并填写"
-[ "$(stat -c %a "$FILE")" = "600" ] || warn "建议 chmod 600 $FILE（含敏感信息）"
+[ -n "$FILE" ] && [ -f "$FILE" ] || die "缺少服务器清单：请把旧机器的 keys/ 拷过来，或 cp servers.example.yaml keys/servers.yaml 后填写"
+[ "$(file_mode "$FILE")" = "600" ] || warn "建议 chmod 600 $FILE（含敏感信息）"
 [ -f "$CONFIG_SRC" ] || die "缺少配置模板 $CONFIG_SRC"
 
+# 地址覆盖：keys/hosts.env 优先于清单里的 ip/ssh（换服务器只改这里）
+load_host_overrides "$HERE"
+export DEPLOY_HOME="$HERE"
+
 # 找一个能 import yaml 的 python
-VENV_PY="$ROOT_DIR/code/backend/server_py/.venv/bin/python"
-[ -x "$VENV_PY" ] && VENV_PY="$(realpath "$VENV_PY")"
-PY=""
-for p in "$VENV_PY" python3 python; do
-    if command -v "$p" >/dev/null 2>&1 && "$p" -c "import yaml" >/dev/null 2>&1; then PY="$p"; break; fi
-done
-[ -n "$PY" ] || die "需要带 PyYAML 的 python：python3 -m pip install pyyaml"
+PY="$(resolve_python "$HERE")" || die "需要带 PyYAML 的 python：python3 -m pip install pyyaml"
 
-# 解析 servers.yaml 中某个角色为 KEY=VALUE（供 eval）
+# 解析服务器清单中某个角色为 KEY=VALUE（供 eval；地址以 keys/hosts.env 为准）
 role_env() {
-    "$PY" - "$FILE" "$1" <<'PYCODE'
-import os, shlex, sys, yaml
-
-base = os.path.dirname(os.path.abspath(sys.argv[1]))
-data = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
-role = sys.argv[2]
-s = data.get(role)
-if not isinstance(s, dict):
-    sys.exit(f"servers.yaml 中缺少角色: {role}")
-
-ssh = s.get("ssh") or {}
-dep = s.get("deploy") or {}
-deps = data.get("deps") or {}
-cred = deps.get("credentials") or {}
-main_ip = (data.get("main") or {}).get("ip") or ""
-task_ip = (data.get("task") or {}).get("ip") or ""
-file_domain = (data.get("task") or {}).get("file_domain") or ""
-
-def emit(key, value):
-    print(f"{key}={shlex.quote(str('' if value is None else value))}")
-
-emit("ROLE_NAME", s.get("name") or role)
-emit("REMOTE_IP", s.get("ip") or "")
-emit("SSH_HOST", ssh.get("host") or s.get("ip") or "")
-emit("SSH_PORT", ssh.get("port") or 22)
-emit("SSH_USER", ssh.get("user") or "root")
-key = str(ssh.get("key") or "")
-if key and not os.path.isabs(key):
-    key = os.path.normpath(os.path.join(base, key))
-emit("SSH_KEY", key)
-emit("REMOTE_DIR", dep.get("dir") or "")
-emit("REMOTE_DEPS_DIR", dep.get("deps_dir") or "")
-emit("MAIN_IP", main_ip)
-emit("TASK_IP", task_ip)
-emit("PEER_IP", task_ip if role == "main" else main_ip)
-emit("DOMAIN", s.get("domain") or "")
-emit("FILE_DOMAIN", file_domain)
-emit("CERT_EMAIL", s.get("cert_email") or "")
-emit("D_NGINX_PORT", dep.get("nginx_http_port") or 3002)
-emit("D_NGINX_HTTPS_PORT", dep.get("nginx_https_port") or 443)
-emit("D_ENABLE_HTTPS", 1 if dep.get("enable_https") else 0)
-emit("D_SERVER_PORT", dep.get("server_port") or 3001)
-emit("D_REPLICAS", dep.get("replicas") or 1)
-emit("D_CONCURRENCY", dep.get("concurrency") or 1)
-emit("D_QUEUES", dep.get("queues") or "task_queue,q_interactive")
-emit("D_PROBE_PORT", dep.get("host_probe_port") or 8700)
-emit("D_PROBE_TOKEN", dep.get("host_probe_token") or "change-me")
-emit("PG_PASSWORD", cred.get("pg_password") or "change-me")
-emit("REDIS_PASSWORD", cred.get("redis_password") or "change-me")
-emit("RUSTFS_ACCESS_KEY", cred.get("rustfs_access_key") or "rustfsadmin")
-emit("RUSTFS_SECRET_KEY", cred.get("rustfs_secret_key") or "change-me")
-emit("MILVUS_PASSWORD", cred.get("milvus_password") or "Milvus@2025root")
-PYCODE
+    "$PY" "$HERE/role_env.py" "$FILE" "$1"
 }
 
 # 按角色生成部署配置：main 用本机 PG/Redis，task 用 47 公网；向量库与文件服务两台一致

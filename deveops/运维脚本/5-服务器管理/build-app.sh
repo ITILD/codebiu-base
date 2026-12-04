@@ -18,7 +18,7 @@
 #   安装包: https://<main.domain>/download/app/codebiu-<version>+<build>.apk
 #   iOS:    https://<main.domain>/download/app/manifest.plist（itms-services 分发）
 #
-# 依赖: flutter(Flutter SDK)、servers.yaml（main 段）、rsync/ssh；iOS 构建需 macOS+Xcode
+# 依赖: flutter(Flutter SDK)、keys/servers.yaml（或旧 ./servers.yaml）、keys/hosts.env、rsync/ssh；iOS 构建需 macOS+Xcode
 # 说明: iOS 自更新仅支持 Ad Hoc/企业签名（设备 UDID 需登记）；
 #       TestFlight/App Store 版本请走商店更新，本脚本只负责分发安装包。
 # ==============================================================================
@@ -27,7 +27,9 @@ cd "$(dirname "$0")"
 HERE="$(pwd)"
 ROOT_DIR="$(cd "$HERE/../../.." && pwd)"
 FLUTTER_DIR="$ROOT_DIR/code/frontend/flutter"
-FILE="$HERE/servers.yaml"
+# shellcheck disable=SC1091
+source "$HERE/deploy-config.sh"
+FILE="$(resolve_deploy_config "$HERE" || true)"
 STAGE="${LOCAL_STAGE:-/tmp/codebiu-app}"
 
 log()  { echo -e "\033[32m==>\033[0m $*"; }
@@ -54,7 +56,7 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-[ -f "$FILE" ] || die "缺少 servers.yaml：先 cp servers.example.yaml servers.yaml 并填写"
+[ -n "$FILE" ] && [ -f "$FILE" ] || die "缺少服务器清单：请把旧机器的 keys/ 拷过来，或 cp servers.example.yaml keys/servers.yaml 后填写"
 [ -f "$FLUTTER_DIR/pubspec.yaml" ] || die "找不到 Flutter 工程: $FLUTTER_DIR"
 
 # ---------- Flutter SDK ----------
@@ -67,37 +69,14 @@ if [ -z "$FLUTTER" ] && [ -x "$HOME/flutter/bin/flutter" ]; then
 fi
 [ -n "$FLUTTER" ] || die "找不到 flutter：请安装 Flutter SDK 或 export FLUTTER_BIN=/path/to/flutter"
 
-# ---------- 解析 servers.yaml 的 main 段 ----------
-VENV_PY="$ROOT_DIR/code/backend/server_py/.venv/bin/python"
-[ -x "$VENV_PY" ] && VENV_PY="$(realpath "$VENV_PY")"
-PY=""
-for p in "$VENV_PY" python3 python; do
-    if command -v "$p" >/dev/null 2>&1 && "$p" -c "import yaml" >/dev/null 2>&1; then PY="$p"; break; fi
-done
-[ -n "$PY" ] || die "需要带 PyYAML 的 python：python3 -m pip install pyyaml"
-
-eval "$("$PY" - "$FILE" <<'PYCODE'
-import os, shlex, sys, yaml
-base = os.path.dirname(os.path.abspath(sys.argv[1]))
-data = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
-s = data.get("main") or {}
-ssh = s.get("ssh") or {}
-dep = s.get("deploy") or {}
-def emit(k, v): print(f"{k}={shlex.quote(str('' if v is None else v))}")
-emit("SSH_HOST", ssh.get("host") or s.get("ip") or "")
-emit("SSH_PORT", ssh.get("port") or 22)
-emit("SSH_USER", ssh.get("user") or "root")
-key = str(ssh.get("key") or "")
-if key and not os.path.isabs(key):
-    key = os.path.normpath(os.path.join(base, key))
-emit("SSH_KEY", key)
-emit("REMOTE_DIR", dep.get("dir") or "")
-emit("DOMAIN", s.get("domain") or "")
-emit("HTTP_PORT", dep.get("nginx_http_port") or 80)
-PYCODE
-)"
-[ -n "$SSH_HOST" ] || die "servers.yaml 缺少 main.ssh/ip"
-[ -n "$REMOTE_DIR" ] || die "servers.yaml 缺少 main.deploy.dir"
+# ---------- 解析服务器清单的 main 段（地址以 keys/hosts.env 为准） ----------
+load_host_overrides "$HERE"
+export DEPLOY_HOME="$HERE"
+PY="$(resolve_python "$HERE")" || die "需要带 PyYAML 的 python：python3 -m pip install pyyaml"
+eval "$("$PY" "$HERE/role_env.py" "$FILE" main)"
+HTTP_PORT="${D_NGINX_PORT}"
+[ -n "$SSH_HOST" ] || die "清单缺少 main.ssh/ip"
+[ -n "$REMOTE_DIR" ] || die "清单缺少 main.deploy.dir"
 
 # 下载基地址: 优先域名 HTTPS，否则 IP:HTTP 端口
 if [ -n "$DOMAIN" ]; then

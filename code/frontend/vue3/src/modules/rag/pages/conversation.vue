@@ -69,9 +69,36 @@
         @interact="handleInteraction"
         @load-more="handleLoadMoreMessages"
       >
-        <!-- 空状态: 问候 + 建议问题卡片 -->
+        <!-- 空状态: 起名助手直接以对话气泡呈现三步向导; 其他智能体显示问候与建议 -->
         <template #empty>
-          <div class="min-h-[60%]" flex flex-col items-center justify-center py-8 text-center>
+          <div v-if="isBabyNameAgent" class="w-full max-w-2xl mx-auto px-1 pt-2 pb-4">
+            <div class="flex items-start gap-2">
+              <div class="w-8 h-8 rounded-full bg-note-tint flex-center shrink-0 mt-0.5">
+                <el-icon :size="16" text-note-green><MagicStick /></el-icon>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-[11px] text-note-sub mb-1">宝宝起名助手</div>
+                <div class="rounded-2xl rounded-tl-sm bg-note-card shadow-note px-3 py-2.5">
+                  <BabyNameForm
+                    v-if="!babyFormClosed"
+                    inline
+                    @submit="handleBabyNameSubmit"
+                    @close="babyFormClosed = true"
+                  />
+                  <div v-else class="flex flex-col items-start gap-2 py-1">
+                    <p class="m-0 text-[13px] leading-relaxed text-note">
+                      已收起起名向导。可以重新填写，或直接在下方输入你的问题。
+                    </p>
+                    <el-button size="small" type="primary" plain @click="babyFormClosed = false">
+                      重新填写起名信息
+                    </el-button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div v-else class="min-h-[60%]" flex flex-col items-center justify-center py-8 text-center>
             <div w-16 h-16 rounded-2xl bg-note-tint flex-center shadow-note mb-4>
               <el-icon :size="30" text-note-green><ChatDotRound /></el-icon>
             </div>
@@ -98,21 +125,29 @@
       </ChatMessageList>
 
       <!-- 输入区: 悬浮卡片式输入框(工具栏桌面端与输入同行, 窄屏独占一行避免挤压) -->
-      <div px-3 md:px-4 pb-3 md:pb-4>
+      <div class="composer-wrap px-3 md:px-4 pb-3 md:pb-4">
         <div max-w-3xl mx-auto>
           <!-- 禁用知识库时附件不可用(附件需入库才能被检索) -->
           <p
-            v-if="kbMode === 'off'"
+            v-if="isChatModeAgent && kbMode === 'off'"
             class="mb-1.5 px-2 text-[11px] text-note-sub"
           >
             知识库已禁用：附件上传不可用，历史附件也不会被检索
           </p>
+          <!-- 起名向导进行中: 关键节点选择期间禁用输入, 保证交互不被打断 -->
+          <p
+            v-if="babyWizardActive"
+            class="mb-1.5 px-2 text-[11px] text-note-sub"
+          >
+            请先在上方完成起名信息选择；点「跳过，直接在下方输入」即可自由输入
+          </p>
           <ChatComposer
             v-model="inputMessage"
             :is-sending="isSending"
+            :disabled="isSending || babyWizardActive"
             :attachments="tempAttachments"
             :accept="TEMP_ACCEPT"
-            :attachment-disabled="isSending || kbMode === 'off'"
+            :attachment-disabled="isSending || !isChatModeAgent || kbMode === 'off'"
             :voice-input="true"
             @send="handleSend"
             @stop="handleStop"
@@ -120,8 +155,17 @@
             @remove-file="removeAttachment"
           >
             <template #toolbar>
-              <!-- 智能体选择: 问答页只提供两个内置智能体(快速/思考), 执行方式随智能体而定 -->
+              <!-- 智能体: 普通对话页只选快速/思考; 从编排页进入则固定为指定 Agent(不可切换) -->
+              <span
+                v-if="isAgentLocked"
+                class="agent-chip"
+                :title="currentAgentMeta.description"
+              >
+                <el-icon :size="13"><MagicStick /></el-icon>
+                <span class="truncate">{{ currentAgentMeta.label }}</span>
+              </span>
               <el-select
+                v-else
                 v-model="selectedAgentId"
                 class="kb-select" size="small"
                 style="width: 118px"
@@ -134,8 +178,9 @@
                   :label="a.label" :value="a.id"
                 />
               </el-select>
-              <!-- 知识库范围: 自动 / 手动 / 禁用(三态) -->
+              <!-- 知识库范围: 自动 / 手动 / 禁用(三态); 仅内置 RAG 对话智能体支持 -->
               <KnowledgeBasePicker
+                v-if="isChatModeAgent"
                 v-model="selectedProjectIds"
                 v-model:mode="kbMode"
                 :projects="myProjects"
@@ -144,6 +189,7 @@
               />
               <!-- 联网搜索开关: 仅保留地球图标(最通用的联网标识), 激活态白底描边 -->
               <el-tooltip
+                v-if="isChatModeAgent"
                 content="开启后回答将结合实时网络搜索结果，并与知识库内容统一精排"
                 placement="top"
               >
@@ -195,7 +241,7 @@ import { onUnmounted } from 'vue'
 defineOptions({ name: 'RagConversation' })
 import {
   Fold, Expand, ChatDotRound,
-  EditPen, Document, List, DataAnalysis,
+  EditPen, Document, List, DataAnalysis, MagicStick,
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -210,7 +256,7 @@ import {
 } from '../api/conversation'
 import { getRagDocumentIngestProgress } from '../api/document'
 import { listMyProjects } from '../api/member'
-import { listAgents, getAgentPlan } from '@/modules/agent/api/agent'
+import { listAgents, getAgentPlan, sendAgentChatAguiStream } from '@/modules/agent/api/agent'
 import type { AgentInfo } from '@/modules/agent/types'
 import ChatMessageList from '@/common/components/chat/ChatMessageList.vue'
 import ChatComposer from '@/common/components/chat/ChatComposer.vue'
@@ -221,6 +267,7 @@ import { getLastUsage } from '../api/usage'
 import type { LastUsage } from '../types/usage'
 import ConversationSidebar from '../components/ConversationSidebar.vue'
 import KnowledgeBasePicker from '../components/KnowledgeBasePicker.vue'
+import BabyNameForm from '../components/BabyNameForm.vue'
 import { i18n } from '@/common/i18n/language'
 import { useAguiMessages } from '@/common/composables/useAguiMessages'
 import { StreamEventType } from '@/common/types/chat'
@@ -262,9 +309,10 @@ const stripPersonalKb = () => {
 }
 
 // ===== 智能体选择 =====
-// 问答页只提供两个内置智能体: 快速(固定 RAG 流程) / 思考(ReAct 智能体)
-// 执行方式与运行参数全部在智能体设置中维护, 页面不再有回答模式切换
+// builtin_fast/builtin_thinking 走 RAG 固定链路, 其余智能体(含内置起名助手/全能智能体)
+// 走 /agent/chat 工具调用链路; 具体执行策略在智能体编排中维护
 const AGENT_STORAGE_KEY = 'rag:agent-id'
+const CHAT_MODE_AGENT_IDS = ['builtin_fast', 'builtin_thinking']
 interface ChatAgentOption { id: string; label: string; description: string }
 const CHAT_AGENTS: ChatAgentOption[] = [
   {
@@ -278,25 +326,54 @@ const CHAT_AGENTS: ChatAgentOption[] = [
     description: 'ReAct 智能体：有界多轮取证与精排融合，模型默认开启思考',
   },
 ]
+/** 起名助手静态文案(智能体列表加载完成前兜底, 避免空状态闪回通用描述) */
+const BABY_NAME_AGENT_ID = 'baby_name_agent'
+const BABY_NAME_META: ChatAgentOption = {
+  id: BABY_NAME_AGENT_ID,
+  label: '宝宝起名助手',
+  description: '对话式收集宝宝信息, 推算五行八字/生肖/三才五格, 生成候选名并评分',
+}
 const agents = ref<AgentInfo[]>([])
+/** 起名信息卡是否被用户主动收起(切换智能体时重置) */
+const babyFormClosed = ref(false)
+const route = useRoute()
+// 智能体预选优先级: 编排页跳转 ?agent= > 上次选择(仅快速/思考) > 快速
+const routeAgentId = typeof route.query.agent === 'string' ? route.query.agent : ''
 const storedAgentId = localStorage.getItem(AGENT_STORAGE_KEY)
 const selectedAgentId = ref(
-  CHAT_AGENTS.some((a) => a.id === storedAgentId) ? (storedAgentId as string) : CHAT_AGENTS[0].id
+  routeAgentId
+  || (CHAT_AGENTS.some((a) => a.id === storedAgentId) ? (storedAgentId as string) : CHAT_AGENTS[0].id),
 )
-// 下拉选项: 智能体详情加载后以库中名称覆盖内置文案(兜底保证两个选项始终可用)
-const chatAgentOptions = computed(() =>
+// 锁定智能体: 仅从智能体编排「去对话」进入(或打开自定义 Agent 的历史会话)时固定, 普通对话页不出现
+const lockedAgentId = ref(
+  routeAgentId && !CHAT_MODE_AGENT_IDS.includes(routeAgentId) ? routeAgentId : '',
+)
+const isAgentLocked = computed(() => !!lockedAgentId.value)
+// 下拉选项: 普通对话页只提供快速/思考; 自定义 Agent 必须从编排页带 ?agent= 进入并锁定
+const chatAgentOptions = computed<ChatAgentOption[]>(() =>
   CHAT_AGENTS.map((a) => ({
-    id: a.id,
+    ...a,
     label: agents.value.find((x) => x.id === a.id)?.name || a.label,
-  }))
+  })),
 )
-const currentAgentMeta = computed(
-  () => CHAT_AGENTS.find((a) => a.id === selectedAgentId.value) ?? CHAT_AGENTS[0]
-)
-const agentName = (id: string) =>
-  chatAgentOptions.value.find((a) => a.id === id)?.label
-  ?? agents.value.find((a) => a.id === id)?.name
-  ?? CHAT_AGENTS[0].label
+/** 当前智能体是否为 RAG 固定链路(快速/思考) */
+const isChatModeAgent = computed(() => CHAT_MODE_AGENT_IDS.includes(selectedAgentId.value))
+const isBabyNameAgent = computed(() => selectedAgentId.value === BABY_NAME_AGENT_ID)
+const currentAgentMeta = computed<ChatAgentOption>(() => {
+  const id = selectedAgentId.value
+  const hit = chatAgentOptions.value.find((a) => a.id === id)
+  if (hit) return hit
+  const custom = agents.value.find((x) => x.id === id)
+  if (custom) return { id, label: custom.name, description: custom.description || '' }
+  return id === BABY_NAME_AGENT_ID ? BABY_NAME_META : { id, label: id, description: '' }
+})
+const agentName = (id: string) => {
+  const hit = chatAgentOptions.value.find((a) => a.id === id)
+  if (hit) return hit.label
+  const custom = agents.value.find((x) => x.id === id)
+  if (custom) return custom.name
+  return id === BABY_NAME_AGENT_ID ? BABY_NAME_META.label : id
+}
 
 /** 加载可见智能体列表(用于展示库中名称; 失败静默, 使用内置文案兜底) */
 const loadAgents = async () => {
@@ -307,11 +384,12 @@ const loadAgents = async () => {
   }
 }
 
-// 切换智能体: 中止在途流并重载会话列表(加快捷会话与思考会话分开)
+// 切换智能体: 中止在途流并重载会话列表(不自动打开其他智能体的会话)
 // restoringAgent: 选中会话时程序恢复智能体选择, 跳过重载避免覆盖用户点选的会话
 let restoringAgent = false
 watch(selectedAgentId, (val) => {
   if (val) localStorage.setItem(AGENT_STORAGE_KEY, val)
+  babyFormClosed.value = false
   if (restoringAgent) {
     restoringAgent = false
     return
@@ -320,7 +398,17 @@ watch(selectedAgentId, (val) => {
   currentConversationId.value = null
   messages.value = []
   tempAttachments.value = []
-  loadConversations()
+  loadConversations(false)
+})
+
+// 编排页「去对话」跳转: keep-alive 缓存下路由参数变化也要切换智能体并停在空会话
+watch(() => route.query.agent, (val) => {
+  const id = typeof val === 'string' ? val : ''
+  // 普通入口(无 ?agent=)不锁定; 自定义 Agent 进入后固定, 不提供切换
+  lockedAgentId.value = id && !CHAT_MODE_AGENT_IDS.includes(id) ? id : ''
+  if (id && id !== selectedAgentId.value) {
+    selectedAgentId.value = id
+  }
 })
 
 // ===== 聊天状态 =====
@@ -459,13 +547,25 @@ const abortActiveStream = () => {
 // 组件卸载时中止流(防后台连接与事件写入已卸载组件状态)
 onUnmounted(abortActiveStream)
 
-// 空状态建议问题(点击即发送)
+// 空状态建议问题(点击即发送); 起名助手使用独立的对话向导, 不展示这里的建议
 const suggestions = [
   { label: '提炼要点', question: '这份文档的核心观点是什么？', icon: markRaw(Document) },
   { label: '总结归纳', question: '帮我总结知识库中的关键信息', icon: markRaw(List) },
   { label: '撰写文稿', question: '根据知识库资料写一份会议纪要', icon: markRaw(EditPen) },
   { label: '对比分析', question: '对比文档中提到的几种方案优劣', icon: markRaw(DataAnalysis) },
 ]
+
+// 起名信息卡: 仅选中起名助手且会话为空时展示(收起后保留重开入口)
+/** 起名向导进行中(空会话 + 未收起): 关键节点选择期间禁用输入框, 保证交互完整 */
+const babyWizardActive = computed(() =>
+  isBabyNameAgent.value && !messages.value.length && !isSending.value && !babyFormClosed.value,
+)
+/** 信息卡提交: 拼装好的结构化消息走正常发送链路(与手打消息等价) */
+const handleBabyNameSubmit = (message: string) => {
+  if (isSending.value || !message.trim()) return
+  inputMessage.value = message
+  handleSend()
+}
 
 // 会话分组/搜索展示逻辑已拆至 ConversationSidebar
 
@@ -483,12 +583,17 @@ const loadMyProjects = async () => {
 }
 
 // 会话列表(默认选中最近一个; 会话均由智能体驱动, 统一展示全部范围)
-const loadConversations = async () => {
+// autoSelect=false: 从编排页跳转/切换智能体时停留在空会话, 不打开其他智能体的历史会话
+// 默认只自动恢复快速/思考会话, 自定义 Agent 的会话必须由用户从侧栏点开(从而锁定该 Agent)
+const loadConversations = async (autoSelect = true) => {
   try {
     const res = await listAllConversations({ page: 1, size: 100 })
     conversations.value = res.items
-    if (!currentConversationId.value && conversations.value.length > 0) {
-      await selectConversation(conversations.value[0].id)
+    if (autoSelect && !currentConversationId.value && conversations.value.length > 0) {
+      const pick = conversations.value.find(
+        (c) => !c.agent_id || CHAT_MODE_AGENT_IDS.includes(c.agent_id),
+      )
+      if (pick) await selectConversation(pick.id)
     }
   } catch (error) {
     console.error('获取对话列表失败:', error)
@@ -535,6 +640,8 @@ const normalizeHistoryMessages = (items: ChatMessage[]): ChatMessage[] =>
 // ===== 会话操作 =====
 const handleCreateConversation = async () => {
   try {
+    // 新会话重新展开起名向导(用户此前可能点过跳过)
+    babyFormClosed.value = false
     const id = await createConversation({
       title: '新对话',
       project_ids: selectedProjectIds.value,
@@ -569,14 +676,15 @@ const selectConversation = async (conversationId: string) => {
         size: MESSAGE_PAGE_SIZE,
       }),
     ])
-    // 恢复会话绑定的智能体(仅两个内置智能体可恢复; 无绑定则沿用当前选择)
+    // 恢复会话绑定的智能体(任意已注册智能体; 无绑定则沿用当前选择)
+    // 自定义 Agent 的历史会话同样锁定, 避免下拉切到快速/思考导致会话与运行链路不一致
     const convAgentId = conv?.agent_id ?? ''
-    if (
-      CHAT_AGENTS.some((a) => a.id === convAgentId) &&
-      convAgentId !== selectedAgentId.value
-    ) {
-      restoringAgent = true
-      selectedAgentId.value = convAgentId
+    if (convAgentId) {
+      lockedAgentId.value = CHAT_MODE_AGENT_IDS.includes(convAgentId) ? '' : convAgentId
+      if (convAgentId !== selectedAgentId.value) {
+        restoringAgent = true
+        selectedAgentId.value = convAgentId
+      }
     }
     if (conv?.project_ids?.length) {
       selectedProjectIds.value = conv.project_ids
@@ -788,8 +896,17 @@ const startStream = async (
   }
 
   try {
-    // 执行方式由所选智能体决定(快速=固定 RAG / 思考=ReAct), 统一走知识库问答链路
-    await sendRagChatAguiStream(currentConversationId.value, request, streamCallbacks)
+    if (isChatModeAgent.value) {
+      // 快速=固定 RAG / 思考=ReAct, 走知识库问答链路
+      await sendRagChatAguiStream(currentConversationId.value, request, streamCallbacks)
+    } else {
+      // 其余智能体走 /agent/chat 工具调用链路; 交互响应以可读文本续发
+      await sendAgentChatAguiStream(
+        currentConversationId.value,
+        { message: request.message || userDisplay, agent_id: selectedAgentId.value },
+        streamCallbacks,
+      )
+    }
   } catch {
     if (!stopRequested) assistantMsg.content += '\n\n> [发送失败，请重试]'
   } finally {
@@ -883,7 +1000,8 @@ const handleStop = () => {
 onMounted(() => {
   loadMyProjects()
   loadAgents()
-  loadConversations()
+  // 从编排页带 ?agent= 进入时停在空会话(展示该智能体的引导态/起名信息卡)
+  loadConversations(!routeAgentId)
   loadChatInputLimit()
 })
 </script>
@@ -916,5 +1034,27 @@ onMounted(() => {
   background: var(--el-bg-color, #fff);
   border-color: var(--note-green, #6cbf8f);
   color: var(--note-green, #6cbf8f);
+}
+
+/* 锁定智能体: 从编排页进入时以只读胶囊展示, 不提供切换 */
+.agent-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 150px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--note-tint, #e7f3e9);
+  color: var(--note-green-deep, #3f7a52);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* 手机浏览器: 输入区避让底部安全区(iPhone 手势条), 防止被遮挡 */
+@media (max-width: 640px) {
+  .composer-wrap {
+    padding-bottom: calc(0.75rem + var(--note-safe-b, 0px));
+  }
 }
 </style>

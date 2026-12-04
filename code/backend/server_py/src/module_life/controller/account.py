@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from module_life.config.server import module_app
-from module_life.dao.life import account_dao
+from module_life.dao.life import LifeDao
 from module_life.do.life import LifeAccountRecord
 from module_life.service.life import AccountSummaryService, LifeService
 from module_authorization.dependencies.auth import get_current_user_id
@@ -20,6 +20,8 @@ class AccountCreate(BaseModel):
     amount: float = Field(..., gt=0, description="金额(正数)")
     note: str = Field(default="", max_length=500, description="备注")
     occurred_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$", description="YYYY-MM-DD")
+    is_private: bool = Field(default=False, description="隐秘: 仅本人可见(不共享)")
+    group_id: str | None = Field(default=None, description="共享群组ID(空=仅自己)")
 
 
 class AccountUpdate(BaseModel):
@@ -30,6 +32,8 @@ class AccountUpdate(BaseModel):
     amount: float | None = Field(default=None, gt=0)
     note: str | None = Field(default=None, max_length=500)
     occurred_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    is_private: bool | None = Field(default=None, description="隐秘: 仅本人可见")
+    group_id: str | None = Field(default=None, description="共享群组ID(空=移出群组)")
 
 
 router = APIRouter()
@@ -37,27 +41,29 @@ router = APIRouter()
 
 def get_account_service() -> LifeService:
     """服务依赖"""
-    return LifeService(account_dao, LifeAccountRecord)
+    return LifeService(LifeDao(LifeAccountRecord), LifeAccountRecord)
 
 
 @router.get("/account", summary="记账流水", response_model=PaginationResponse)
 async def list_records(
     pagination: PaginationParams = Depends(),
     keyword: str = Query("", description="按类别/备注模糊搜索"),
+    group_id: str | None = Query(None, description="共享群组ID(非空时返回群组共享流水)"),
     current_user_id: str = Depends(get_current_user_id),
     service: LifeService = Depends(get_account_service),
 ) -> PaginationResponse:
-    """记账流水分页(纯个人数据, 按发生日期倒序)"""
-    return await service.list_page(current_user_id, pagination, "mine", keyword)
+    """记账流水分页(按发生日期倒序)"""
+    return await service.list_page(current_user_id, pagination, "mine", keyword, group_id)
 
 
 @router.get("/account/summary", summary="月度汇总")
 async def account_summary(
     month: str = Query("", description="YYYY-MM(空则当月)"),
+    group_id: str | None = Query(None, description="共享群组ID(非空时合并群组流水)"),
     current_user_id: str = Depends(get_current_user_id),
 ) -> dict:
-    """记账月度汇总(收入/支出/结余/分类明细)"""
-    return await AccountSummaryService().summary(current_user_id, month)
+    """记账月度汇总(收入/支出/结余/分类明细; 群组附成员分摊)"""
+    return await AccountSummaryService().summary(current_user_id, month, group_id)
 
 
 @router.post("/account", summary="新增记账")

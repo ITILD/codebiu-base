@@ -15,6 +15,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_openai import OpenAIEmbeddings
 
 from common.utils.fastapi_ex.exceptions import NotFoundError
+from common.config.db import DaoRel
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from module_ai.service.llm import LLMService
 from module_ai.service.model_config import ModelConfigService
@@ -445,6 +446,7 @@ class ProjectDocumentService:
         logger.error(f"文档 {document_id} 缺少条目与内容关联(无效记录)")
         raise NotFoundError(f"文档 {document_id} 缺少条目与内容关联(无效记录)")
 
+    @DaoRel(read_only=True)
     async def list_by_project(
         self,
         project_id: str,
@@ -468,6 +470,7 @@ class ProjectDocumentService:
         )
         return PaginationResponse.create(items, total, pagination)
 
+    @DaoRel
     async def update(
         self, document_id: str, document: ProjectDocumentUpdate
     ):

@@ -32,6 +32,7 @@ declare module 'vue-router/auto-routes' {
     '/authorization/user': RouteRecordInfo<'/authorization/user', '/authorization/user', Record<never, never>, Record<never, never>>,
     '/file/': RouteRecordInfo<'/file/', '/file', Record<never, never>, Record<never, never>>,
     '/life/': RouteRecordInfo<'/life/', '/life', Record<never, never>, Record<never, never>>,
+    '/life/join': RouteRecordInfo<'/life/join', '/life/join', Record<never, never>, Record<never, never>>,
     '/main/audit': RouteRecordInfo<'/main/audit', '/main/audit', Record<never, never>, Record<never, never>>,
     '/main/codegen': RouteRecordInfo<'/main/codegen', '/main/codegen', Record<never, never>, Record<never, never>>,
     '/main/config': RouteRecordInfo<'/main/config', '/main/config', Record<never, never>, Record<never, never>>,
@@ -128,6 +129,10 @@ declare module 'vue-router/auto-routes' {
     }
     'src/modules/life/pages/index.vue': {
       routes: '/life/'
+      views: never
+    }
+    'src/modules/life/pages/join.vue': {
+      routes: '/life/join'
       views: never
     }
     'src/modules/main/pages/audit.vue': {

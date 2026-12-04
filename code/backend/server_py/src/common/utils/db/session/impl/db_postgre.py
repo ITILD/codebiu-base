@@ -17,14 +17,13 @@ class DBPostgre(DBRelationInterface):
     封装关系型数据库操作
     """
 
-    session_factory: sessionmaker = None
-    engine: create_async_engine = None
-    url: str | None = None
-
     def __init__(self, postgres_config: PostgresConfig):
         type = "postgresql+asyncpg"
         # postgresql+asyncpg://hero:heroPass123@0.0.0.0:5432/heroes_db
         self.url = f"{type}://{postgres_config.user}:{postgres_config.password}@{postgres_config.host}:{postgres_config.port}/{postgres_config.database}"
+        # 实例级状态: 避免接口类属性被多个实现/多个连接实例共享
+        self.session_factory: sessionmaker | None = None
+        self.engine: create_async_engine | None = None
 
     def connect(self, log_bool=False):
         """建立数据库连接"""
@@ -41,8 +40,15 @@ class DBPostgre(DBRelationInterface):
         )
 
     async def is_connected(self):
-        """检查连接状态"""
-        return bool(self.engine and not await self.engine.dispose())
+        """检查连接状态（只做探活，不销毁连接池）"""
+        if self.engine is None:
+            return False
+        try:
+            async with self.engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+            return True
+        except Exception:
+            return False
 
     async def reconnect(self):
         """重新连接数据库"""

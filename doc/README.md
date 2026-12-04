@@ -5,6 +5,16 @@
 > 根 [README.md](../README.md) 是项目展示页，子项目 README 是各端 3 分钟上手页，子项目 `doc/README.md` 是本层文档清单——**它们都不重复定义文档范围，只链接回本文件**。
 > AI 协作规则入口：[README_AI.md](../README_AI.md)；机器可读文档与代码映射：[doc-manifest.yaml](doc-manifest.yaml)。
 
+## 0. 按任务快速导航（设计 / 开发 / 优化 / 部署）
+
+| 阶段 | 先读 | 然后 |
+| :--- | :--- | :--- |
+| **设计** | [需求功能登记册](02-设计文档/00-需求功能登记册.md) + [需求卡模板](02-设计文档/99-需求卡模板.md) | [需求分析](02-设计文档/01-需求分析.md) → [总体架构](02-设计文档/02-总体架构与功能设计.md) → [权限设计](02-设计文档/03-权限设计.md) → 涉三层读 [04](02-设计文档/04-AI能力平台架构设计.md) → 涉对话读 [05](02-设计文档/05-对话智能体与执行协议设计.md) |
+| **开发** | [开发流程](03-规范/开发流程.md) + [代码规范](03-规范/代码规范.md) | 后端 [01-开发指南](../code/backend/server_py/doc/dev/01-开发指南.md)；前端 [01-开发指南](../code/frontend/vue3/doc/dev/01-开发指南.md)；客户端 [01-开发指南](../code/frontend/flutter/doc/dev/01-开发指南.md)；[开发 Skill](05-开发skill/README.md) |
+| **优化** | 后端 [08-内存与性能](../code/backend/server_py/doc/dev/08-内存与性能.md) | 前端 [02-视觉主题](../code/frontend/vue3/doc/dev/02-视觉主题规范.md) / [03-样式写入](../code/frontend/vue3/doc/dev/03-样式写入规范.md) / [04-响应式](../code/frontend/vue3/doc/dev/04-响应式规范.md)；客户端 [02-代码规范](../code/frontend/flutter/doc/dev/02-代码规范.md)；运维 [任务与调度](../deveops/运维手册/任务与调度运维.md) / [数据库运维](../deveops/运维手册/数据库运维.md) |
+| **部署** | [deveops/README.md](../deveops/README.md) | [环境准备](../deveops/部署指南/环境准备.md) → [Docker 部署](../deveops/部署指南/Docker部署.md) / [打包构建](../deveops/部署指南/打包构建.md) → [配置与数据库初始化](../deveops/运维手册/配置与数据库初始化.md) → [发布流程](../deveops/运维手册/发布流程.md) → [版本升级与数据库迁移](../deveops/运维手册/版本升级与数据库迁移.md) |
+| **AI 协作** | [README_AI.md](../README_AI.md) | 各端 `README_AI.md`；根指针文件 `AGENTS.md` / `CLAUDE.md` / `.github/copilot-instructions.md` / `.cursor/rules/project.mdc` / `.trae/rules/project_rules.md` |
+
 ## 1. 文档分层与唯一归属
 
 同一主题**只能有一层写详细内容**，其他层只放链接。判定标准：*"这个内容改了，谁最需要同步改？"* —— 那一层就是归属层。
@@ -16,7 +26,7 @@
 | **Web 前端级** | [vue3/doc](../code/frontend/vue3/doc/README.md) | 目录与自动路由、HTTP/流式复用、视觉主题、样式写入、响应式、菜单与按钮权限、前端版本记录 | 后端表结构/迁移、跨端架构、部署 |
 | **客户端级** | [flutter/doc](../code/frontend/flutter/doc/README.md) | 客户端环境与打包、目录结构与四层分层方案、Dart/Widget 规范、新成员与 AI 协作指南、客户端版本记录 | 后端实现、Web 前端样式、服务器运维 |
 | **运维级** | [deveops](../deveops/README.md) | 服务器环境准备、Docker 编排部署、镜像与产物构建发布、配置**分层与首启初始化**、跨版本升级与回滚、数据库备份恢复、任务调度运维 | 业务功能设计、单端代码规范 |
-| **AI 规则层** | 根 [README_AI.md](../README_AI.md) + 各端 `README_AI.md` | 全局：AI 启动协议、文档先行门禁、三层归类、代码-文档同步、密钥、依赖、交付自检；各端：本端技术硬规则与改动清单 | 教程、命令大全（链到各端 README/doc） |
+| **AI 规则层** | 根 [README_AI.md](../README_AI.md) + 各端 `README_AI.md` | 全局：AI 启动协议、文档先行门禁、三层归类、代码-文档同步、密钥、依赖、交付自检；各端：本端技术硬规则与改动清单。根指针文件（`AGENTS.md` / `CLAUDE.md` / `.github/copilot-instructions.md` / `.cursor/rules/project.mdc` / `.trae/rules/project_rules.md`）只做入口，不重复规则 | 教程、命令大全（链到各端 README/doc） |
 | **开发 Skill 层** | [05-开发skill](05-开发skill/README.md) | 纯 Markdown prompt skill：需求登记、三层归类、代码导入回收、同步巡检、模块骨架、交付验收；供 AI IDE 拖入或自动发现 | 重复全局规则、教程、单端实现细节（以 README_AI 与各层文档为准） |
 
 **不计入文档体系**（无需维护、不纳入索引）：`**/node_modules/`、`**/.venv/`、`**/.dart_tool/`、`**/build/`、`code/other/**`（第三方模板与素材）、生成物（`typed-router.d.ts`、`flyfish-viewer-assets.json`、`shared_preferences.json` 等）。
@@ -77,7 +87,7 @@
 | 05-开发skill | [06-交付验收与发版](05-开发skill/06-交付验收与发版.md) | 验收清单、登记册收口、版本记录 |
 | 治理 | [doc-manifest.yaml](doc-manifest.yaml) | 机器可读文档清单、代码映射与同步触发条件 |
 | 04-测试 | [API 测试报告 2026-10-17](04-测试报告/api_test_report_2026-10-17.md) | 查基线覆盖情况 |
-| 素材 | [images/screenshots/](images/screenshots/) | README 界面截图与二维码资源 |
+| 素材 | [images/](images/) | README 横幅（`readme-banner.svg`）、界面截图与二维码资源 |
 
 ## 4. 子项目文档清单
 

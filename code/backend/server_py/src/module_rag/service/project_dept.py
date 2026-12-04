@@ -1,5 +1,6 @@
 """知识库模块 project_dept 业务逻辑层"""
 
+from common.config.db import DaoRel
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from common.utils.fastapi_ex.exceptions import ConflictError, NotFoundError
 from module_rag.do.project_dept import (
@@ -43,6 +44,7 @@ class ProjectDeptService:
         if direct + via_dept == 0:
             raise ConflictError("必须至少保留一个项目管理员(project_admin)")
 
+    @DaoRel
     async def add(self, dept_auth: ProjectDeptCreate) -> str:
         """
         添加部门授权
@@ -70,6 +72,7 @@ class ProjectDeptService:
             raise ConflictError(f"部门 {dept.name} 已授权，可直接调整档位")
         return await self.dao.add(dept_auth)
 
+    @DaoRel
     async def delete(self, id: str):
         """
         移除部门授权(目标是 project_admin 档位时校验保底, 否则 409)
@@ -84,6 +87,7 @@ class ProjectDeptService:
             )
         await self.dao.delete(id)
 
+    @DaoRel
     async def update(self, id: str, dept_auth: ProjectDeptUpdate):
         """
         更新部门授权档位(将 project_admin 档位降级时校验保底, 否则 409)
@@ -112,6 +116,7 @@ class ProjectDeptService:
         """
         return await self.dao.get(id)
 
+    @DaoRel(read_only=True)
     async def list_by_project(
         self, project_id: str, pagination: PaginationParams,
         role: str | None = None,

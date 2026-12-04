@@ -60,6 +60,9 @@
                 {{ row.is_public ? '公开' : '私有' }}
               </el-tag>
               <div flex items-center gap-1>
+                <el-button link type="success" size="small" @click="goChat(row)">
+                  去对话
+                </el-button>
                 <el-button link type="primary" size="small" @click="editDialogRef?.open(row)">
                   编辑
                 </el-button>
@@ -115,8 +118,11 @@
           <el-table-column label="更新时间" min-width="100" show-overflow-tooltip>
             <template #default="{ row }">{{ formatTime(row.updated_at) }}</template>
           </el-table-column>
-          <el-table-column label="操作" min-width="130" align="center">
+          <el-table-column label="操作" min-width="180" align="center">
             <template #default="{ row }">
+              <el-button link type="success" size="small" @click="goChat(row)">
+                去对话
+              </el-button>
               <el-button link type="primary" size="small" @click="editDialogRef?.open(row)">
                 编辑
               </el-button>
@@ -435,6 +441,7 @@ import {
 import { usePermission } from '@/common/composables/usePermission'
 
 const route = useRoute()
+const router = useRouter()
 const { hasPerm } = usePermission()
 /** 自定义 Skill 管理按钮权限 */
 const canManageSkill = computed(() => hasPerm('agent:skill:update'))
@@ -480,6 +487,11 @@ const loadSkills = async () => {
   } catch (error) {
     console.error('获取技能清单失败:', error)
   }
+}
+
+/** 去对话: 跳到 AI 助手页并预选该智能体(对话页按 ?agent= 切换链路) */
+const goChat = (row: AgentInfo) => {
+  router.push({ path: '/rag/conversation', query: { agent: row.id } })
 }
 
 const handleDelete = async (row: AgentInfo) => {

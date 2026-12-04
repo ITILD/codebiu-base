@@ -149,6 +149,8 @@ export default defineConfig(
             if (file.endsWith('/src/pages/setting.vue')) route.addToMeta({ standalone: true })
             // 版本信息页(系统介绍+版本时间线): 属后台路由(需登录), 页面自带布局, 不渲染侧边栏
             if (file.endsWith('/src/pages/version.vue')) route.addToMeta({ standalone: true })
+            // 邀请加入页(链接落地): 需登录, 但自带卡片布局, 不渲染侧边栏
+            if (file.endsWith('/src/modules/life/pages/join.vue')) route.addToMeta({ standalone: true })
           },
         }),
         // devtools 仅开发环境挂载, 生产构建零开销

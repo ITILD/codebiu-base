@@ -7,6 +7,7 @@
 
 import logging
 
+from common.config.db import DaoRel
 from common.utils.fastapi_ex.exceptions import BusinessError, NotFoundError
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from module_agent.dao.prompt import AgentPromptDao
@@ -25,6 +26,7 @@ class AgentPromptService:
         """依赖注入构造器"""
         self.prompt_dao = prompt_dao or AgentPromptDao()
 
+    @DaoRel(read_only=True)
     async def list_page(
         self, user_id: str, pagination: PaginationParams, scope: str = "mine", keyword: str = ""
     ) -> PaginationResponse:

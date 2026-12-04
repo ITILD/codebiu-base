@@ -12,42 +12,46 @@
       rounded-note-lg
       border-note
       bg-note-gradient
-      p-8
+      p-5
+      sm:p-8
       md:p-14
-      mb-10
+      mb-6
+      md:mb-10
     >
-      <!-- 水墨生长枝: 右上入笔向左下生长, 最细枝垂出卡底 -->
+      <!-- 水墨生长枝: 右上入笔向左下生长, 最细枝垂出卡底;
+           手机端收进卡内(避免顶部被裁), 桌面端保留出卡效果 -->
       <FractalBranch />
 
       <!-- 纸面颗粒层(数字花园 PaperCard 噪声配方): fractalNoise 高频细颗粒, overlay 印出纸孔质感 -->
       <div class="note-age-stain" absolute inset-0 pointer-events-none rounded-note-lg overflow-hidden />
 
       <!-- 注意: 含方括号的任意值类名必须写进 class(attributify 陷阱: 裸属性名含 [] 会使 setAttribute 抛 InvalidCharacterError, 整页渲染失败) -->
-      <div relative z-10 class="max-w-[68%] md:max-w-[64%]">
+      <div relative z-30 class="max-w-[68%] md:max-w-[64%]">
         <!-- Hero 主标题: 已登录显示时段问候, 未登录显示品牌名;
              min-w-0 + break-words: flex 匿名文本项默认不收缩, 长英文昵称(如 Administrator)
              会顶穿 68% 文字区被裁断, 放开收缩并允许断词换行 -->
         <h1
-          flex items-center flex-wrap min-w-0 font-serif text-2xl sm:text-3xl md:text-5xl font-bold text-note-green
-          :class="isLoggedIn ? 'mb-3' : 'mb-4'"
+          flex items-center flex-wrap min-w-0 font-serif text-[22px] sm:text-3xl md:text-5xl font-bold text-note-green
+          :class="isLoggedIn ? 'mb-2 sm:mb-3' : 'mb-3 sm:mb-4'"
           class="note-etch [overflow-wrap:anywhere]"
         >
           {{ heroTitle }}
-          <span class="note-seal ml-3 md:ml-4" title="小憩">憩</span>
+          <span class="note-seal ml-2 sm:ml-3 md:ml-4" title="小憩">憩</span>
         </h1>
-        <p text-base md:text-lg text-note-sub max-w-xl leading-relaxed :class="isLoggedIn ? 'mb-6' : 'mb-2'">
+        <p text-sm sm:text-base md:text-lg text-note-sub max-w-xl leading-relaxed :class="isLoggedIn ? 'mb-4 sm:mb-6' : 'mb-2'">
           {{ $t('home_sub') }}
         </p>
 
-        <!-- 已登录: 最近访问快捷入口(仅展示可在首页直达的业务单页) -->
-        <div v-if="isLoggedIn && recentHomePages.length" mb-2>
-          <p text-xs text-note-sub mb-2>{{ $t('home_recent') }}</p>
-          <div flex flex-wrap gap-2>
+        <!-- 已登录: 最近访问快捷入口(手机端最多 4 个, 桌面 6 个) -->
+        <div v-if="isLoggedIn && recentHomePages.length" mb-1.5>
+          <p text-xs text-note-sub mb-1.5>{{ $t('home_recent') }}</p>
+          <div flex flex-wrap gap-1.5 sm:gap-2>
             <RouterLink
-              v-for="item in recentHomePages.slice(0, 6)"
+              v-for="(item, index) in recentHomePages.slice(0, 6)"
               :key="item.path"
               :to="homeLink(item.path)"
-              px-3 py-1.5 rounded-full bg-note-tint text-xs md:text-sm text-note hover:text-note-green hover:shadow-note note-transition
+              px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-note-tint text-[11px] sm:text-xs md:text-sm text-note hover:text-note-green hover:shadow-note note-transition
+              :class="index >= 4 ? 'hidden sm:inline-flex' : ''"
             >
               {{ item.title }}
             </RouterLink>

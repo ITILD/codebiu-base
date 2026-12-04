@@ -35,4 +35,13 @@ async def bootstrap_default_admin():
     logger.info("Default admin bootstrap successfully.")
 
 
+@register_init_hook
+async def bootstrap_default_users():
+    """按配置幂等创建默认普通用户(须在默认管理员之后, 确保不会误抢管理员引导)"""
+    # 延迟导入避免循环依赖
+    from module_authorization.config.default_users import ensure_default_users
+    await ensure_default_users()
+    logger.info("Default users bootstrap successfully.")
+
+
 logger.debug("module_authorization服务配置完成")

@@ -28,6 +28,12 @@
       <el-form-item label="备注">
         <el-input v-model="form.note" type="textarea" :rows="3" placeholder="补充说明(可选)" />
       </el-form-item>
+      <el-form-item label="隐秘">
+        <div flex items-center gap-2>
+          <el-switch v-model="isPrivate" />
+          <span text-xs text-note-sub>仅自己可见；共享群组也看不到</span>
+        </div>
+      </el-form-item>
     </el-form>
     <template #footer>
       <el-button @click="visible = false">取消</el-button>
@@ -42,10 +48,15 @@ import { createSchedule, updateSchedule } from '../api/life'
 import type { ScheduleEvent } from '../types'
 
 const emit = defineEmits<{ saved: [] }>()
+const props = defineProps<{ groupId?: string }>()
 
 const visible = ref(false)
 const saving = ref(false)
 const editingId = ref('')
+/** 隐秘: 仅本人可见 */
+const isPrivate = ref(false)
+/** 共享群组: 编辑时保留原归属, 新建时跟随当前共享空间 */
+const editingGroupId = ref<string | null>(null)
 const form = reactive({
   title: '',
   note: '',
@@ -58,6 +69,8 @@ const form = reactive({
 const open = (row?: ScheduleEvent, defaultDate?: string) => {
   visible.value = true
   editingId.value = row?.id ?? ''
+  isPrivate.value = row?.is_private ?? false
+  editingGroupId.value = row ? row.group_id : (props.groupId || null)
   form.title = row?.title ?? ''
   form.note = row?.note ?? ''
   form.event_date = row?.event_date ?? defaultDate ?? new Date().toISOString().slice(0, 10)
@@ -76,11 +89,16 @@ const handleSave = async () => {
   }
   saving.value = true
   try {
+    const payload = {
+      ...form,
+      is_private: isPrivate.value,
+      group_id: isPrivate.value ? null : editingGroupId.value,
+    }
     if (editingId.value) {
-      await updateSchedule(editingId.value, { ...form })
+      await updateSchedule(editingId.value, payload)
       ElMessage.success('已保存')
     } else {
-      await createSchedule({ ...form })
+      await createSchedule(payload)
       ElMessage.success('已添加')
     }
     visible.value = false

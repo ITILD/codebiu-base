@@ -60,6 +60,12 @@
           <el-input v-model="form.note" placeholder="可选" />
         </el-form-item>
       </div>
+      <el-form-item label="隐秘">
+        <div flex items-center gap-2>
+          <el-switch v-model="isPrivate" />
+          <span text-xs text-note-sub>仅自己可见；不计入共享群组统计</span>
+        </div>
+      </el-form-item>
     </el-form>
 
     <template #footer>
@@ -77,6 +83,7 @@ import { createAccount, updateAccount } from '../api/life'
 import type { AccountRecord } from '../types'
 
 const emit = defineEmits<{ saved: [] }>()
+const props = defineProps<{ groupId?: string }>()
 
 /** 类别配色(收入绿系, 支出按生活场景分色; 与 note 设计系统协调) */
 const categoryOptions = [
@@ -102,6 +109,10 @@ const kindOptions = [
 const visible = ref(false)
 const saving = ref(false)
 const editingId = ref('')
+/** 隐秘: 仅本人可见 */
+const isPrivate = ref(false)
+/** 共享群组: 编辑时保留原归属, 新建时跟随当前共享空间 */
+const editingGroupId = ref<string | null>(null)
 const amountText = ref('')
 const customCategory = ref('')
 const form = reactive({
@@ -122,6 +133,8 @@ watch(() => form.kind, (kind) => {
 const open = (row?: AccountRecord) => {
   visible.value = true
   editingId.value = row?.id ?? ''
+  isPrivate.value = row?.is_private ?? false
+  editingGroupId.value = row ? row.group_id : (props.groupId || null)
   form.kind = row?.kind ?? 'expense'
   form.category = row?.category ?? '餐饮'
   form.amount = row?.amount ?? 0
@@ -151,7 +164,12 @@ const handleSave = async () => {
   }
   saving.value = true
   try {
-    const payload = { ...form, amount }
+    const payload = {
+      ...form,
+      amount,
+      is_private: isPrivate.value,
+      group_id: isPrivate.value ? null : editingGroupId.value,
+    }
     if (editingId.value) {
       await updateAccount(editingId.value, payload)
       ElMessage.success('已保存')

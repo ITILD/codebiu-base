@@ -405,6 +405,7 @@ class FileService:
                 owner_name = user.nickname or user.username
         return FileEntryDetail.from_entry_with_content(info, owner_name)
 
+    @DaoRel(read_only=True)
     async def list_by_pid(
         self,
         pid: str | None,

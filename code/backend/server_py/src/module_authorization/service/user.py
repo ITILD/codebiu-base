@@ -2,6 +2,7 @@
 
 import logging
 
+from common.config.db import DaoRel
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from module_authorization.do.user import (
     User,
@@ -102,6 +103,7 @@ class UserService:
         except Exception as e:
             logger.warning(f"清理用户令牌失败: {e}")
 
+    @DaoRel
     async def update(self, user_id: str, user: UserUpdate):
         """
         更新用户
@@ -134,6 +136,7 @@ class UserService:
         """
         return await self.user_dao.get_by_username(username)
 
+    @DaoRel(read_only=True)
     async def list_paged(
         self,
         pagination: PaginationParams,

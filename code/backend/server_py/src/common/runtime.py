@@ -9,9 +9,13 @@
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 
 logger = logging.getLogger(__name__)
+
+# 并发初始化保护：lifespan 与测试/脚本可能同时触发 init_runtime
+_init_lock = asyncio.Lock()
 
 
 class AttrDict(dict):
@@ -44,22 +48,25 @@ async def init_runtime() -> None:
     """
     if runtime.initialized:
         return
-    from common.config.db import manager
+    async with _init_lock:
+        if runtime.initialized:
+            return
+        from common.config.db import manager
 
-    real = manager()
-    real.start_rel()                      # 段1: db_rel 来自 yaml(先于动态配置可用)
-    runtime.db_manager = real
+        real = manager()
+        real.start_rel()                      # 段1: db_rel 来自 yaml(先于动态配置可用)
+        runtime.db_manager = real
 
-    await real.create_sys_config_table()  # 段2: 动态配置表先行(种子/读取依赖)
+        await real.create_sys_config_table()  # 段2: 动态配置表先行(种子/读取依赖)
 
-    from common.config.dynamic import seed_from_yaml, settings_service
-    runtime.settings = settings_service
-    from common.config.index import conf
-    await seed_from_yaml(conf)            # 段3: yaml 首启种子(幂等, 此后 DB 为唯一事实来源)
+        from common.config.dynamic import seed_from_yaml, settings_service
+        runtime.settings = settings_service
+        from common.config.index import conf
+        await seed_from_yaml(conf)            # 段3: yaml 首启种子(幂等, 此后 DB 为唯一事实来源)
 
-    from common.config.tasks import refresh_tasks_runtime
-    await refresh_tasks_runtime()         # 段4: tasks 引擎参数快照(celery app 首建时用)
+        from common.config.tasks import refresh_tasks_runtime
+        await refresh_tasks_runtime()         # 段4: tasks 引擎参数快照(celery app 首建时用)
 
-    await real.start_from_settings()      # 段5: cache/vector/graph 来自动态配置
-    runtime.initialized = True
-    logger.info("runtime 初始化完成: db_rel=yaml 引导, 其余配置=动态配置")
+        await real.start_from_settings()      # 段5: cache/vector/graph 来自动态配置
+        runtime.initialized = True
+        logger.info("runtime 初始化完成: db_rel=yaml 引导, 其余配置=动态配置")

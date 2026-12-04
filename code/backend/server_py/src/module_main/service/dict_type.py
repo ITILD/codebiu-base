@@ -1,5 +1,6 @@
 """系统主模块 dict_type 业务逻辑层"""
 
+from common.config.db import DaoRel
 from common.utils.db.schema.pagination import InfiniteScrollParams, InfiniteScrollResponse, PaginationParams, PaginationResponse
 from module_main.do.dict_type import DictType, DictTypeCreate, DictTypeUpdate
 from module_main.dao.dict_type import DictTypeDao
@@ -32,6 +33,7 @@ class DictTypeService:
         """根据编码获取字典类型"""
         return await self.dict_type_dao.get_by_code(type_code)
 
+    @DaoRel(read_only=True)
     async def list_paged(
         self,
         pagination: PaginationParams,

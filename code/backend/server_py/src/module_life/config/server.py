@@ -12,4 +12,4 @@ module_app = BizFastAPI()
 app.mount("/life", module_app)
 
 # 触发 controller 挂载(必须在 module_app 定义之后导入)
-from module_life.controller import blog, schedule, account  # noqa: F401, E402 (自挂载)
+from module_life.controller import blog, schedule, account, baby_name, group  # noqa: F401, E402 (自挂载)

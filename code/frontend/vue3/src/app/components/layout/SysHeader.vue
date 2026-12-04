@@ -224,6 +224,17 @@ const onPromptLogin = () => {
 onMounted(() => window.addEventListener('app:prompt-login', onPromptLogin))
 onUnmounted(() => window.removeEventListener('app:prompt-login', onPromptLogin))
 
+// 登录/注册成功后回跳原页面(邀请链接等), 否则清理登录引导参数
+const finishAuthRedirect = () => {
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+  const { login: _login, redirect: _redirect, ...rest } = route.query
+  if (redirect.startsWith('/') && !redirect.startsWith('//')) {
+    router.replace(redirect)
+  } else if (route.query.login || route.query.redirect) {
+    router.replace({ query: rest })
+  }
+}
+
 // 处理登录
 const handleLogin = (authResponse: AuthResponse) => {
   authStore.setAuthState(authResponse)
@@ -231,11 +242,7 @@ const handleLogin = (authResponse: AuthResponse) => {
   authStore.fetchPermissions()
   // 套用该用户保存的样式配置(主题), 换账号登录时同步切换
   authStore.applyUserTheme()
-  // 清理登录引导参数, 避免再次进入首页重复弹出登录框
-  if (route.query.login) {
-    const { login: _login, ...rest } = route.query
-    router.replace({ query: rest })
-  }
+  finishAuthRedirect()
 }
 
 // 处理注册成功
@@ -246,6 +253,7 @@ const handleRegisterSuccess = (authResponse: AuthResponse) => {
   authStore.fetchPermissions()
   // 套用该账户保存的样式配置(新账户默认跟随系统)
   authStore.applyUserTheme()
+  finishAuthRedirect()
 }
 
 // 顶栏黑白开关: 二态切换后套用主题并同步到后端用户配置。

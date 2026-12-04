@@ -94,6 +94,11 @@ async def server_end():
     await audit_recorder.flush_now()
     # redis持久化 英文
     await db_manager.shutdown()
+    # 重置运行时状态, 允许同进程内重新 init_runtime(测试/热重启)
+    from common.runtime import runtime
+
+    runtime.db_manager = None
+    runtime.initialized = False
 
 
 @asynccontextmanager

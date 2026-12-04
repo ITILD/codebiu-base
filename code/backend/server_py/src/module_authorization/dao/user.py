@@ -1,7 +1,7 @@
 """权限认证模块 user 数据访问层"""
 
 from sqlmodel.ext.asyncio.session import AsyncSession
-from sqlmodel import select, func, update, delete
+from sqlmodel import select, func, update, delete, or_
 from common.utils.db.schema.pagination import (
     PaginationParams,
 )
@@ -126,6 +126,20 @@ class UserDao:
         return result.first()
 
     @DaoRel
+    async def get_display_names(
+        self, ids: list[str], session: AsyncSession | None = None
+    ) -> dict[str, str]:
+        """批量取用户展示名(id → 昵称, 昵称为空回退用户名; 用于共享内容作者展示)"""
+        if not ids:
+            return {}
+        stmt = select(User.id, User.username, User.nickname).where(User.id.in_(set(ids)))
+        result = await session.exec(stmt)
+        return {
+            row[0]: (row[2] or row[1] or row[0])
+            for row in result.all()
+        }
+
+    @DaoRel
     async def search_ids_by_username(
         self, username: str, session: AsyncSession | None = None
     ) -> list[str]:
@@ -138,6 +152,25 @@ class UserDao:
         stmt = select(User.id).where(User.username.contains(username))
         result = await session.exec(stmt)
         return list(result.all())
+
+    @DaoRel
+    async def search_for_invite(
+        self,
+        keyword: str,
+        exclude_ids: list[str] | None = None,
+        limit: int = 10,
+        session: AsyncSession | None = None,
+    ) -> list[User]:
+        """共享邀请场景的用户搜索: 用户名/昵称模糊匹配, 排除自己与已入群用户"""
+        like = f"%{keyword}%"
+        stmt = select(User).where(
+            User.is_active == True,  # noqa: E712
+            or_(User.username.contains(like), User.nickname.contains(like)),
+        )
+        if exclude_ids:
+            stmt = stmt.where(User.id.notin_(exclude_ids))
+        stmt = stmt.order_by(User.username.asc()).limit(max(1, min(limit, 20)))
+        return list((await session.exec(stmt)).all())
 
     @DaoRel
     async def list_paged(

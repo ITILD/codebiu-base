@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from langchain_core.tools import BaseTool, StructuredTool
-from pydantic import BaseModel, ConfigDict, create_model
+from pydantic import BaseModel, ConfigDict, Field as PField, create_model
 
 from module_agent.service.skill_runtime import SkillContext, SkillRuntime
 from module_agent.skills.breaker import SkillCircuitBreaker
@@ -61,10 +61,17 @@ def _args_model_from_schema(manifest: SkillManifest) -> type[BaseModel] | None:
             base_type: type = list[str]
         else:
             base_type = _TYPE_MAP.get(json_type, (str, ...))[0]
+        # 把 Manifest 的字段说明带给模型(与 skill description 同样是"何时/如何调用"的依据)
+        desc = str(spec.get("description") or "")
+        enum = spec.get("enum")
+        if enum:
+            values = ", ".join(str(v) for v in enum)
+            if values not in desc:
+                desc = f"{desc}(可选值: {values})" if desc else f"可选值: {values}"
         if name in required:
-            fields[name] = (base_type, ...)
+            fields[name] = (base_type, PField(..., description=desc))
         else:
-            fields[name] = (base_type | None, spec.get("default"))
+            fields[name] = (base_type | None, PField(spec.get("default"), description=desc))
     return create_model(
         f"{manifest.tool_name}_args",
         __config__=ConfigDict(extra="ignore"),

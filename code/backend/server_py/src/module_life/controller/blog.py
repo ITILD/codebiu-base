@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from module_life.config.server import module_app
-from module_life.dao.life import blog_dao
+from module_life.dao.life import LifeDao
 from module_life.do.life import LifeBlogPost
 from module_life.service.life import LifeService
 from module_authorization.dependencies.auth import get_current_user_id
@@ -20,6 +20,8 @@ class BlogCreate(BaseModel):
     content_md: str = Field(default="", description="正文(Markdown)")
     tags: list[str] = Field(default_factory=list, description="标签")
     is_public: bool = Field(default=False, description="是否公开")
+    is_private: bool = Field(default=False, description="隐秘: 仅本人可见(不公开/不共享)")
+    group_id: str | None = Field(default=None, description="共享群组ID(空=仅自己)")
 
 
 class BlogUpdate(BaseModel):
@@ -30,6 +32,8 @@ class BlogUpdate(BaseModel):
     content_md: str | None = Field(default=None)
     tags: list[str] | None = Field(default=None)
     is_public: bool | None = Field(default=None)
+    is_private: bool | None = Field(default=None, description="隐秘: 仅本人可见")
+    group_id: str | None = Field(default=None, description="共享群组ID(空=移出群组)")
 
 
 router = APIRouter()
@@ -37,7 +41,7 @@ router = APIRouter()
 
 def get_blog_service() -> LifeService:
     """服务依赖"""
-    return LifeService(blog_dao, LifeBlogPost)
+    return LifeService(LifeDao(LifeBlogPost), LifeBlogPost)
 
 
 @router.get("/blog", summary="博客列表", response_model=PaginationResponse)
@@ -45,11 +49,12 @@ async def list_posts(
     pagination: PaginationParams = Depends(),
     scope: str = Query("mine", description="mine=本人; public=公开广场(只读)"),
     keyword: str = Query("", description="按标题/摘要/正文模糊搜索"),
+    group_id: str | None = Query(None, description="共享群组ID(非空时返回群组共享文章)"),
     current_user_id: str = Depends(get_current_user_id),
     service: LifeService = Depends(get_blog_service),
 ) -> PaginationResponse:
     """博客分页列表(按更新时间倒序)"""
-    return await service.list_page(current_user_id, pagination, scope, keyword)
+    return await service.list_page(current_user_id, pagination, scope, keyword, group_id)
 
 
 @router.post("/blog", summary="创建博客")

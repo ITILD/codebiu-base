@@ -8,7 +8,6 @@
 """
 from __future__ import annotations
 
-from functools import wraps
 from typing import TYPE_CHECKING
 
 from common.runtime import AttrDict, runtime
@@ -19,7 +18,16 @@ from common.utils.db.session.interface.db_relational_interface import (
 )
 from common.utils.db.session.interface.db_vector_interface import DBVectorInterface
 from common.utils.db.session.interface.db_cache_interface import DBCacheInterface
-from common.utils.db.utils.async_transactional import AsyncTransactional
+from common.utils.db.utils.transaction_context import (
+    ServiceRel,
+    TransactionalDecorator,
+    after_commit,
+    after_rollback,
+    current_session,
+    detached_context,
+    in_transaction,
+    transaction,
+)
 
 #
 from redis.asyncio import Redis
@@ -41,8 +49,6 @@ class DatabaseManager:
         # 向量库实现惰性创建: 首次访问 db_vector 属性时才装配实例
         self._db_vector: DBVectorInterface | None = None
         self._db_vector_config: DBConfig | None = None
-        # 事务管理器(AsyncTransactional 实例, 经 call() 供 DaoRel 门面动态解析)
-        self.DaoRel: AsyncTransactional | None = None
         # 异步缓存数据库连接
         self.async_cache: Redis | None = None
         # 异步向量数据库连接  生命周期需要运行时获取
@@ -70,8 +76,6 @@ class DatabaseManager:
             )
             self.db_rel = DBFactory.create_rel(self.db_rel_config)
             self.db_rel.connect(is_dev)
-            # 增强版异步事务管理器
-            self.DaoRel = AsyncTransactional(self.db_rel.session_factory)
 
     async def create_sys_config_table(self):
         """提前创建 sys_config 表(init_runtime 中动态配置种子/读取先于全量建表)"""
@@ -139,8 +143,49 @@ class DatabaseManager:
             await self.db_vector.load_all()
 
     async def shutdown(self):
-        """关闭资源"""
-        pass
+        """关闭全部数据库资源(进程退出/lifespan 结束时调用)"""
+        # 缓存：优先走实现自身的 disconnect，避免与 async_cache 重复关闭
+        if self.db_cache is not None:
+            try:
+                disconnect = getattr(self.db_cache, "disconnect", None)
+                if disconnect is not None:
+                    await disconnect()
+                elif self.async_cache is not None:
+                    await self.async_cache.aclose()
+            except Exception:
+                logger.warning("关闭缓存连接失败", exc_info=True)
+        elif self.async_cache is not None:
+            try:
+                await self.async_cache.aclose()
+            except Exception:
+                logger.warning("关闭缓存连接失败", exc_info=True)
+        self.db_cache = None
+        self.async_cache = None
+
+        # 向量库：惰性实例可能未创建，但底层连接可能已建立
+        if self._db_vector is not None:
+            try:
+                disconnect = getattr(self._db_vector, "disconnect", None)
+                if disconnect is not None:
+                    await disconnect()
+            except Exception:
+                logger.warning("关闭向量库连接失败", exc_info=True)
+        elif self._async_vector is not None:
+            try:
+                await self._async_vector.close()
+            except Exception:
+                logger.warning("关闭向量库连接失败", exc_info=True)
+        self._db_vector = None
+        self._async_vector = None
+        self._db_vector_config = None
+
+        # 关系库：最后关闭，避免仍在执行的事务突然失去连接
+        if self.db_rel is not None:
+            try:
+                await self.db_rel.disconnect()
+            except Exception:
+                logger.warning("关闭关系库连接失败", exc_info=True)
+        self.db_rel = None
 
 
 def _adapt(settings) -> AttrDict:
@@ -199,23 +244,17 @@ async_cache = _Facade("async_cache")
 db_vector = _Facade("db_vector")
 
 
-class _DaoRelFacade:
-    """@DaoRel 门面: 装饰返回 trampoline, 每次调用按当前 runtime 解析事务实现
+class _DaoRelFacade(TransactionalDecorator):
+    """@DaoRel 门面: 恒定身份, session_factory 调用时经 runtime 解析
 
-    这样连接重建/动态刷新后, 已装饰的 DAO 方法自动使用新 session_factory。
+    连接重建/动态刷新后, 已装饰的 DAO 方法自动使用新 session_factory。
+    支持两种写法：
+        @DaoRel
+        @DaoRel(read_only=True)
+
+    除 DAO 外也可直接装饰 service 方法：方法没有 session 参数时只建立事务上下文，
+    内部所有 DAO 调用自动复用同一事务。
     """
-
-    def __call__(self, func):
-        @wraps(func)
-        async def trampoline(*args, **kwargs):
-            impl = runtime.db_manager.DaoRel if runtime.db_manager else None
-            if impl is None:
-                raise RuntimeError(
-                    "runtime 未初始化或关系库未启用, 无法执行 DAO 事务"
-                )
-            return await impl.call(func, *args, **kwargs)
-
-        return trampoline
 
 
 DaoRel = _DaoRelFacade()

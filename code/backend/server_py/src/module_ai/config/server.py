@@ -297,6 +297,27 @@ async def ensure_voice_server_type():
             )
 
 
+@register_init_hook
+async def decommission_lan_url_models():
+    """内网地址模型下线迁移(幂等): 服务器部署在云端, 无法访问 192.168.* 内网推理服务
+    (如本地 vllm 对齐/SAM3 分割); 行保留可溯源, 可在模型配置页改配云端地址后重新启用。
+    必须先于 ensure_default_models 执行: 否则 seed 会按旧配置重建默认行"""
+    if db_manager.db_rel is None:
+        return
+    engine = db_manager.db_rel.engine
+    async with engine.begin() as conn:
+        result = await conn.execute(
+            text(
+                "UPDATE model_config SET is_active = FALSE, is_default = FALSE "
+                "WHERE is_active = TRUE AND url LIKE 'http://192.168.%'"
+            )
+        )
+        if result.rowcount:
+            logger.info(
+                f"内网地址模型已下线: {result.rowcount} 条指向 192.168.* 的模型配置已停用"
+            )
+
+
 async def _seed_default_model(
     service: ModelConfigService, owner_id: str, type_name: str, section: dict
 ) -> None:

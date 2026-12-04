@@ -1,5 +1,6 @@
 """权限认证模块 dept 业务逻辑层"""
 
+from common.config.db import DaoRel
 from module_authorization.do.dept import DeptCreate, DeptUpdate, DeptResponse, DeptTree, Dept
 from module_authorization.dao.dept import DeptDao
 from common.utils.fastapi_ex.exceptions import ConflictError, NotFoundError
@@ -12,6 +13,7 @@ class DeptService:
         """依赖注入构造器:初始化所需的数据访问对象"""
         self.dept_dao = dept_dao or DeptDao()
 
+    @DaoRel
     async def add(self, dept: DeptCreate) -> DeptResponse:
         """创建部门"""
         # 检查父部门是否存在
@@ -25,6 +27,7 @@ class DeptService:
             raise ConflictError(f"部门名称 '{dept.name}' 已存在")
         return await self.dept_dao.add(dept)
 
+    @DaoRel
     async def delete(self, dept_id: str):
         """删除部门"""
         # 检查是否有子部门
@@ -33,6 +36,7 @@ class DeptService:
             raise ValueError("存在子部门，不允许删除")
         await self.dept_dao.delete(dept_id)
 
+    @DaoRel
     async def update(self, dept_id: str, dept: DeptUpdate):
         """更新部门"""
         await self.dept_dao.update(dept_id, dept)

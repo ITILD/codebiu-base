@@ -2,6 +2,7 @@
 
 import logging
 
+from common.config.db import DaoRel
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from common.utils.fastapi_ex.exceptions import ConflictError, NotFoundError
 from module_authorization.do.role import Role, RoleCreate, RoleUpdate, RoleResponse, RoleBatchDelete
@@ -64,6 +65,7 @@ class RoleService:
         except Exception as e:
             logger.warning(f"清理角色策略失败: {e}")
 
+    @DaoRel
     async def update(self, role_id: str, role: RoleUpdate):
         """
         更新角色(名称/权限字符被修改时校验唯一性)
@@ -100,6 +102,7 @@ class RoleService:
         """获取所有角色(不分页)"""
         return await self.role_dao.list_all()
 
+    @DaoRel(read_only=True)
     async def list_paged(
         self,
         pagination: PaginationParams,

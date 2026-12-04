@@ -1,5 +1,6 @@
 """知识库模块 project_member 业务逻辑层"""
 
+from common.config.db import DaoRel
 from common.utils.db.schema.pagination import PaginationParams, PaginationResponse
 from common.utils.fastapi_ex.exceptions import ConflictError, NotFoundError
 from module_rag.do.project_member import (
@@ -43,6 +44,7 @@ class ProjectMemberService:
         if direct + via_dept == 0:
             raise ConflictError("必须至少保留一个项目管理员(project_admin)")
 
+    @DaoRel
     async def add(self, member: ProjectMemberCreate) -> str:
         """
         添加项目成员
@@ -54,6 +56,7 @@ class ProjectMemberService:
             raise ConflictError(f"用户 {member.user_id} 已是项目 {member.project_id} 的成员")
         return await self.member_dao.add(member)
 
+    @DaoRel
     async def delete(self, member_id: str):
         """
         移除项目成员(目标是 project_admin 时校验保底, 否则 409)
@@ -68,6 +71,7 @@ class ProjectMemberService:
             )
         await self.member_dao.delete(member_id)
 
+    @DaoRel
     async def update(self, member_id: str, member: ProjectMemberUpdate):
         """
         更新项目成员角色(将 project_admin 降级时校验保底, 否则 409)
@@ -96,6 +100,7 @@ class ProjectMemberService:
         """
         return await self.member_dao.get(member_id)
 
+    @DaoRel(read_only=True)
     async def list_by_project(
         self, project_id: str, pagination: PaginationParams,
         role: str | None = None,
@@ -117,6 +122,7 @@ class ProjectMemberService:
         )
         return PaginationResponse.create(items, total, pagination)
 
+    @DaoRel(read_only=True)
     async def list_my_projects(
         self, user_id: str, pagination: PaginationParams
     ) -> PaginationResponse:

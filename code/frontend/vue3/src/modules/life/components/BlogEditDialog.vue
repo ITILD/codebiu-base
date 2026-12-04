@@ -32,6 +32,12 @@
           class="font-mono"
         />
       </el-form-item>
+      <el-form-item label="隐秘">
+        <div flex items-center gap-2>
+          <el-switch v-model="isPrivate" />
+          <span text-xs text-note-sub>仅自己可见；不公开、不共享，加入群组也看不到</span>
+        </div>
+      </el-form-item>
     </el-form>
     <template #footer>
       <el-button @click="visible = false">取消</el-button>
@@ -49,12 +55,17 @@ import { createBlog, updateBlog } from '../api/life'
 import type { BlogPost } from '../types'
 
 const emit = defineEmits<{ saved: [] }>()
+const props = defineProps<{ groupId?: string }>()
 
 const visible = ref(false)
 const saving = ref(false)
 const editingId = ref('')
 /** 打开时的发布态(决定"发布"按钮文案) */
 const wasPublished = ref(false)
+/** 隐秘: 仅本人可见 */
+const isPrivate = ref(false)
+/** 共享群组: 编辑时保留原归属, 新建时跟随当前共享空间 */
+const editingGroupId = ref<string | null>(null)
 const form = reactive({
   title: '',
   summary: '',
@@ -66,6 +77,8 @@ const open = (row?: BlogPost) => {
   visible.value = true
   editingId.value = row?.id ?? ''
   wasPublished.value = row?.is_public ?? false
+  isPrivate.value = row?.is_private ?? false
+  editingGroupId.value = row ? row.group_id : (props.groupId || null)
   form.title = row?.title ?? ''
   form.summary = row?.summary ?? ''
   form.content_md = row?.content_md ?? ''
@@ -84,13 +97,21 @@ const handleSave = async (publish: boolean) => {
   }
   saving.value = true
   try {
-    const payload = { ...form, is_public: publish }
+    const payload = {
+      ...form,
+      is_public: publish && !isPrivate.value,
+      is_private: isPrivate.value,
+      group_id: isPrivate.value ? null : editingGroupId.value,
+    }
+    const doneMsg = isPrivate.value
+      ? '已保存为隐秘内容'
+      : (publish ? '已发布' : '已存为草稿')
     if (editingId.value) {
       await updateBlog(editingId.value, payload)
-      ElMessage.success(publish ? '已发布' : '已存为草稿')
+      ElMessage.success(doneMsg)
     } else {
       await createBlog(payload)
-      ElMessage.success(publish ? '已发布到公开广场' : '已存为草稿')
+      ElMessage.success(doneMsg)
     }
     visible.value = false
     emit('saved')

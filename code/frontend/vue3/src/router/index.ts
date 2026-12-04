@@ -51,7 +51,8 @@ router.beforeEach((to) => {
   const authStore = useAuthStore()
   if (to.meta.admin && !authStore.authState.user.id) {
     ElMessage.warning('请先登录后再访问')
-    return { path: '/', query: { login: '1' } }
+    // 记录原地址, 登录/注册成功后回跳(邀请链接需要保留 token)
+    return { path: '/', query: { login: '1', redirect: to.fullPath } }
   }
   // 权限拦截: 菜单标注权限码的页面, 普通用户直输 URL 也无法绕过
   // (权限码未加载完成时放行, 由页面空态与后端接口鉴权兜底, 避免登录竞态误伤)

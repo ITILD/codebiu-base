@@ -1,6 +1,7 @@
 """模板脚手架模块 template 业务逻辑层"""
 
 # self
+from common.config.db import DaoRel
 from common.utils.db.schema.pagination import InfiniteScrollParams, InfiniteScrollResponse, PaginationParams, PaginationResponse
 from module_template.do.template import Template, TemplateCreate, TemplateUpdate, TemplateBatchDelete
 from module_template.dao.template import TemplateDao
@@ -55,6 +56,7 @@ class TemplateService:
         """
         return await self.template_dao.get(id)
     #
+    @DaoRel(read_only=True)
     async def list_paged(self, pagination: PaginationParams):
         """分页查询模板列表
 
