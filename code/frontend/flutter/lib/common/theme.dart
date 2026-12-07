@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'constants.dart';
-
 /// 主题：与 Web 端「自然笔记」风格同源（vue3 base.css --note-* 令牌），
 /// 保留手机端紧凑 SaaS 特色
 class AppTheme {
@@ -92,7 +90,9 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(46),
+          // 注意: 不能用 Size.fromHeight(46)(宽度为 Infinity)，否则按钮放进 Row 时
+          // 会给 RenderPhysicalShape 传入无限宽约束而触发布局崩溃; 拉伸容器内仍会自动铺满
+          minimumSize: const Size(64, 46),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
@@ -141,29 +141,3 @@ class AppTheme {
   }
 }
 
-/// 桌面端手机宽度外壳：宽屏时内容居中并限制最大宽度
-class PhoneShell extends StatelessWidget {
-  const PhoneShell({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    if (width <= AppConstants.phoneMaxWidth + 8) {
-      return child;
-    }
-    final bg = Theme.of(context).scaffoldBackgroundColor;
-    return ColoredBox(
-      color: bg.withValues(alpha: 0.35),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AppConstants.phoneMaxWidth,
-          ),
-          child: child,
-        ),
-      ),
-    );
-  }
-}

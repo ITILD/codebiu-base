@@ -5,8 +5,11 @@ import '../providers/life_provider.dart';
 import '../types/life.dart';
 import 'blog_detail_page.dart';
 import 'blog_editor_page.dart';
+import 'life_home_page.dart';
 
-/// 博客页：我的文章（草稿/已发布） + 公开广场（只读）
+/// 博客页：个人文章 / 公开广场（只读）/ 共享群组（按群组共享）
+///
+/// 范围切换与群组选择由 LifeHomePage 顶部统一控制；本页只按 LifeProvider.scope 渲染。
 class BlogTab extends StatefulWidget {
   const BlogTab({super.key});
 
@@ -18,8 +21,6 @@ class _BlogTabState extends State<BlogTab> with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 
-  bool _square = false; // false=我的文章, true=公开广场
-
   @override
   void initState() {
     super.initState();
@@ -28,19 +29,14 @@ class _BlogTabState extends State<BlogTab> with AutomaticKeepAliveClientMixin {
     });
   }
 
-  void _switchScope(bool square) {
-    setState(() => _square = square);
-    context.read<LifeProvider>().loadBlog(scope: square ? 'public' : 'mine');
-  }
-
   Future<void> _openEditor([BlogPost? post]) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => BlogEditorPage(post: post)));
   }
 
-  Future<void> _openDetail(BlogPost post) async {
+  Future<void> _openDetail(BlogPost post, {required bool editable}) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => BlogDetailPage(post: post, editable: !_square)));
+        builder: (_) => BlogDetailPage(post: post, editable: editable)));
   }
 
   @override
@@ -49,32 +45,36 @@ class _BlogTabState extends State<BlogTab> with AutomaticKeepAliveClientMixin {
     final scheme = Theme.of(context).colorScheme;
     final life = context.watch<LifeProvider>();
     final posts = life.posts;
+    final scope = life.scope;
+    final isPublic = scope == 'public';
+    final isShared = life.isShared;
+    final moduleOff = isShared && !life.moduleEnabled('blog');
 
     return Scaffold(
-      floatingActionButton: _square
+      floatingActionButton: isPublic || moduleOff
           ? null
           : FloatingActionButton.extended(
               onPressed: () => _openEditor(),
               icon: const Icon(Icons.edit_outlined),
-              label: const Text('写文章'),
+              label: Text(isShared ? '写文章到群组' : '写文章'),
             ),
       body: RefreshIndicator(
-        onRefresh: () =>
-            context.read<LifeProvider>().loadBlog(scope: _square ? 'public' : 'mine'),
+        onRefresh: () => context.read<LifeProvider>().loadBlog(),
         child: ListView(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 96),
           children: [
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('我的文章')),
-                ButtonSegment(value: true, label: Text('公开广场')),
-              ],
-              selected: {_square},
-              showSelectedIcon: false,
-              onSelectionChanged: (s) => _switchScope(s.first),
-            ),
-            const SizedBox(height: 12),
-            if (life.blogLoading && posts.isEmpty)
+            if (isShared && life.activeGroup != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  '当前群组：${life.activeGroup!.name} · 成员的文章互相可见',
+                  style: TextStyle(
+                      fontSize: 12, color: scheme.onSurfaceVariant),
+                ),
+              ),
+            if (moduleOff)
+              const ModuleDisabledHint(module: '博客')
+            else if (life.blogLoading && posts.isEmpty)
               const Padding(
                 padding: EdgeInsets.only(top: 48),
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
@@ -88,7 +88,12 @@ class _BlogTabState extends State<BlogTab> with AutomaticKeepAliveClientMixin {
                         size: 44,
                         color: scheme.onSurfaceVariant.withValues(alpha: 0.5)),
                     const SizedBox(height: 10),
-                    Text(_square ? '广场还没有公开文章' : '还没有文章，写一篇吧',
+                    Text(
+                        isPublic
+                            ? '广场还没有公开文章'
+                            : (isShared
+                                ? '群组里还没有文章，写一篇吧'
+                                : '还没有文章，写一篇吧'),
                         style: TextStyle(
                             fontSize: 13, color: scheme.onSurfaceVariant)),
                   ],
@@ -97,7 +102,8 @@ class _BlogTabState extends State<BlogTab> with AutomaticKeepAliveClientMixin {
             else
               ...posts.map((p) => _PostCard(
                     post: p,
-                    onTap: () => _openDetail(p),
+                    showOwner: isPublic || isShared,
+                    onTap: () => _openDetail(p, editable: !isPublic),
                   )),
           ],
         ),
@@ -107,14 +113,20 @@ class _BlogTabState extends State<BlogTab> with AutomaticKeepAliveClientMixin {
 }
 
 class _PostCard extends StatelessWidget {
-  const _PostCard({required this.post, required this.onTap});
+  const _PostCard({
+    required this.post,
+    required this.onTap,
+    this.showOwner = false,
+  });
 
   final BlogPost post;
   final VoidCallback onTap;
+  final bool showOwner;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final owner = post.ownerName ?? '';
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: InkWell(
@@ -127,27 +139,34 @@ class _PostCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: post.isPublic
-                          ? scheme.primary.withValues(alpha: 0.1)
-                          : scheme.onSurface.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      post.isPublic ? '已发布' : '草稿',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: post.isPublic
-                            ? scheme.primary
-                            : scheme.onSurfaceVariant,
-                      ),
-                    ),
+                  _StatusChip(
+                    label: post.isPrivate
+                        ? '隐秘'
+                        : (post.groupId != null ? '共享' : (post.isPublic ? '已发布' : '草稿')),
+                    color: post.isPrivate
+                        ? scheme.tertiary
+                        : (post.groupId != null
+                            ? scheme.secondary
+                            : (post.isPublic
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant)),
+                    filled: post.isPublic || post.isPrivate,
                   ),
-                  const Spacer(),
+                  if (showOwner && owner.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Icon(Icons.person_outline_rounded,
+                        size: 13, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      child: Text(owner,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              color: scheme.onSurfaceVariant)),
+                    ),
+                  ] else
+                    const Spacer(),
                   Text(post.dateLabel,
                       style: TextStyle(
                           fontSize: 11.5, color: scheme.onSurfaceVariant)),
@@ -185,6 +204,35 @@ class _PostCard extends StatelessWidget {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip(
+      {required this.label, required this.color, required this.filled});
+
+  final String label;
+  final Color color;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: filled ? color.withValues(alpha: 0.12) : scheme.onSurface.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: filled ? color : scheme.onSurfaceVariant,
         ),
       ),
     );

@@ -52,8 +52,10 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "CodeBiu");
   }
 
-  // 手机尺寸窗口（与移动端界面一致）
-  gtk_window_set_default_size(window, 420, 880);
+  // 桌面端常规窗口比例（页面内部按宽度自适应手机 / 桌面布局）
+  gtk_window_set_default_size(window, 1280, 800);
+  gtk_widget_set_size_request(GTK_WIDGET(window), 960, 640);
+  gtk_window_set_position(window, GTK_WIN_POS_CENTER);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

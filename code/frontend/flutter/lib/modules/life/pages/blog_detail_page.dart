@@ -21,22 +21,23 @@ class BlogDetailPage extends StatelessWidget {
         title: const Text('文章'),
         actions: [
           if (editable) ...[
-            IconButton(
-              tooltip: post.isPublic ? '撤回为草稿' : '发布',
-              onPressed: () async {
-                await context.read<LifeProvider>().togglePublish(post);
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content:
-                        Text(post.isPublic ? '已撤回为草稿' : '已发布到公开广场')));
-                Navigator.of(context).pop();
-              },
-              icon: Icon(
-                  post.isPublic
-                      ? Icons.unpublished_outlined
-                      : Icons.publish_rounded,
-                  size: 20),
-            ),
+            if (editable && !post.isPrivate)
+              IconButton(
+                tooltip: post.isPublic ? '撤回为草稿' : '发布',
+                onPressed: () async {
+                  await context.read<LifeProvider>().togglePublish(post);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content:
+                          Text(post.isPublic ? '已撤回为草稿' : '已发布到公开广场')));
+                  Navigator.of(context).pop();
+                },
+                icon: Icon(
+                    post.isPublic
+                        ? Icons.unpublished_outlined
+                        : Icons.publish_rounded,
+                    size: 20),
+              ),
             IconButton(
               tooltip: '编辑',
               onPressed: () => Navigator.of(context).pushReplacement(
@@ -62,19 +63,31 @@ class BlogDetailPage extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: post.isPublic
-                      ? scheme.primary.withValues(alpha: 0.1)
-                      : scheme.onSurface.withValues(alpha: 0.05),
+                  color: post.isPrivate
+                      ? scheme.tertiary.withValues(alpha: 0.12)
+                      : (post.groupId != null
+                          ? scheme.secondary.withValues(alpha: 0.12)
+                          : (post.isPublic
+                              ? scheme.primary.withValues(alpha: 0.1)
+                              : scheme.onSurface.withValues(alpha: 0.05))),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  post.isPublic ? '已发布' : '草稿',
+                  post.isPrivate
+                      ? '隐秘'
+                      : (post.groupId != null
+                          ? '共享'
+                          : (post.isPublic ? '已发布' : '草稿')),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: post.isPublic
-                        ? scheme.primary
-                        : scheme.onSurfaceVariant,
+                    color: post.isPrivate
+                        ? scheme.tertiary
+                        : (post.groupId != null
+                            ? scheme.secondary
+                            : (post.isPublic
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant)),
                   ),
                 ),
               ),
@@ -82,6 +95,19 @@ class BlogDetailPage extends StatelessWidget {
               Text(post.dateLabel,
                   style: TextStyle(
                       fontSize: 12, color: scheme.onSurfaceVariant)),
+              const Spacer(),
+              if ((post.ownerName ?? '').isNotEmpty &&
+                  (post.groupId != null || post.isPublic))
+                Row(
+                  children: [
+                    Icon(Icons.person_outline_rounded,
+                        size: 13, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 3),
+                    Text(post.ownerName!,
+                        style: TextStyle(
+                            fontSize: 12, color: scheme.onSurfaceVariant)),
+                  ],
+                ),
             ],
           ),
           const SizedBox(height: 12),

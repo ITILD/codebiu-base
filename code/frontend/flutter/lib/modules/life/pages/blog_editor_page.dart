@@ -20,6 +20,7 @@ class _BlogEditorPageState extends State<BlogEditorPage> {
   late final TextEditingController _summary;
   late final TextEditingController _tags;
   late final TextEditingController _content;
+  late bool _isPrivate;
   bool _saving = false;
 
   @override
@@ -30,6 +31,7 @@ class _BlogEditorPageState extends State<BlogEditorPage> {
     _summary = TextEditingController(text: p?.summary ?? '');
     _tags = TextEditingController(text: p?.tags.join(', ') ?? '');
     _content = TextEditingController(text: p?.contentMd ?? '');
+    _isPrivate = p?.isPrivate ?? false;
   }
 
   @override
@@ -68,10 +70,17 @@ class _BlogEditorPageState extends State<BlogEditorPage> {
             contentMd: _content.text,
             tags: _parseTags(),
             isPublic: publish,
+            isPrivate: _isPrivate,
           );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(publish ? '已发布到公开广场' : '已存为草稿')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_isPrivate
+              ? '已保存为隐秘文章'
+              : (publish
+                  ? '已发布到公开广场'
+                  : (context.read<LifeProvider>().isShared
+                      ? '已保存到群组'
+                      : '已存为草稿')))));
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
@@ -85,7 +94,9 @@ class _BlogEditorPageState extends State<BlogEditorPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final life = context.watch<LifeProvider>();
     final published = widget.post?.isPublic ?? false;
+    final shared = life.isShared && !_isPrivate;
 
     return Scaffold(
       appBar: AppBar(
@@ -93,20 +104,44 @@ class _BlogEditorPageState extends State<BlogEditorPage> {
         actions: [
           TextButton(
             onPressed: _saving ? null : () => _save(publish: false),
-            child: const Text('存草稿'),
+            child: Text(shared ? '存到群组' : (_isPrivate ? '保存' : '存草稿')),
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilledButton(
-              onPressed: _saving ? null : () => _save(publish: true),
-              child: Text(published ? '保存并发布' : '发布'),
+          if (!_isPrivate)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton(
+                onPressed: _saving ? null : () => _save(publish: true),
+                child: Text(published ? '保存并发布' : '发布'),
+              ),
             ),
-          ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          if (shared)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.groups_rounded, size: 14, color: scheme.primary),
+                  const SizedBox(width: 5),
+                  Text('将保存到群组「${life.activeGroup?.name ?? ''}」，成员可见',
+                      style: TextStyle(fontSize: 12, color: scheme.primary)),
+                ],
+              ),
+            ),
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('隐秘', style: TextStyle(fontSize: 13)),
+            subtitle: Text('仅自己可见，不进入公开广场与群组',
+                style:
+                    TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant)),
+            value: _isPrivate,
+            onChanged: (v) => setState(() => _isPrivate = v),
+          ),
+          const Divider(height: 12),
           TextField(
             controller: _title,
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),

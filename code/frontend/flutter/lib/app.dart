@@ -49,8 +49,6 @@ class CodeBiuApp extends StatelessWidget {
               GlobalCupertinoLocalizations.delegate,
             ],
             supportedLocales: const [Locale('zh'), Locale('en')],
-            builder: (context, child) =>
-                PhoneShell(child: child ?? const SizedBox.shrink()),
             home: const AuthGate(),
           );
         },

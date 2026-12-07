@@ -4,8 +4,9 @@ import 'package:provider/provider.dart';
 import '../providers/life_provider.dart';
 import '../types/life.dart';
 import '../widgets/record_sheet.dart';
+import 'life_home_page.dart';
 
-/// 记账页（纯个人）：月度概览 + 支出分类 + 按日流水 + 悬浮记一笔
+/// 记账页：月度概览 + 成员分摊(群组) + 支出分类 + 按日流水 + 悬浮记一笔
 class LedgerTab extends StatefulWidget {
   const LedgerTab({super.key});
 
@@ -48,6 +49,7 @@ class _LedgerTabState extends State<LedgerTab>
           amount: result.amount,
           occurredDate: result.occurredDate,
           note: result.note,
+          isPrivate: result.isPrivate,
         );
       }
       if (mounted) {
@@ -68,27 +70,39 @@ class _LedgerTabState extends State<LedgerTab>
     final scheme = Theme.of(context).colorScheme;
     final life = context.watch<LifeProvider>();
     final summary = life.summary;
+    final shared = life.isShared;
+    final moduleOff = shared && !life.moduleEnabled('account');
 
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openRecord(),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('记一笔'),
-      ),
+      floatingActionButton: moduleOff
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _openRecord(),
+              icon: const Icon(Icons.add_rounded),
+              label: Text(shared ? '记一笔到群组' : '记一笔'),
+            ),
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 96),
           children: [
+            if (moduleOff)
+              const ModuleDisabledHint(module: '记账')
+            else ...[
             _MonthOverview(
               month: life.ledgerMonth,
               summary: summary,
+              groupName: shared ? life.activeGroup?.name : null,
               onPrev: () => life.changeLedgerMonth(
                   DateTime(life.ledgerMonth.year, life.ledgerMonth.month - 1)),
               onNext: () => life.changeLedgerMonth(
                   DateTime(life.ledgerMonth.year, life.ledgerMonth.month + 1)),
             ),
             const SizedBox(height: 12),
+            if ((summary?.byMember ?? const []).length > 1) ...[
+              _MemberBreakdown(summary: summary!),
+              const SizedBox(height: 12),
+            ],
             if ((summary?.expenseCategories ?? const []).isNotEmpty) ...[
               _CategoryBreakdown(summary: summary!),
               const SizedBox(height: 12),
@@ -120,8 +134,10 @@ class _LedgerTabState extends State<LedgerTab>
             else
               ...life.ledgerGroups.map((g) => _LedgerDaySection(
                     group: g,
+                    showOwner: shared,
                     onTap: _openRecord,
                   )),
+            ],
           ],
         ),
       ),
@@ -129,19 +145,21 @@ class _LedgerTabState extends State<LedgerTab>
   }
 }
 
-/// 月度概览卡：月份切换 + 结余/收入/支出
+/// 月度概览卡：月份切换 + 结余/收入/支出（群组模式标注群组名）
 class _MonthOverview extends StatelessWidget {
   const _MonthOverview({
     required this.month,
     required this.summary,
     required this.onPrev,
     required this.onNext,
+    this.groupName,
   });
 
   final DateTime month;
   final AccountSummary? summary;
   final VoidCallback onPrev;
   final VoidCallback onNext;
+  final String? groupName;
 
   @override
   Widget build(BuildContext context) {
@@ -171,8 +189,22 @@ class _MonthOverview extends StatelessWidget {
                 _arrowButton(Icons.chevron_right_rounded, onNext),
               ],
             ),
+            if (groupName != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    Icon(Icons.groups_rounded,
+                        size: 13, color: scheme.primary),
+                    const SizedBox(width: 4),
+                    Text('$groupName · 群组共享账目',
+                        style: TextStyle(
+                            fontSize: 11.5, color: scheme.primary)),
+                  ],
+                ),
+              ),
             const SizedBox(height: 10),
-            Text('本月结余',
+            Text(groupName == null ? '本月结余' : '群组本月结余',
                 style: TextStyle(
                     fontSize: 12, color: scheme.onSurfaceVariant)),
             const SizedBox(height: 2),
@@ -217,6 +249,73 @@ class _MonthOverview extends StatelessWidget {
             style: TextStyle(
                 fontSize: 14, fontWeight: FontWeight.w600, color: color)),
       ],
+    );
+  }
+}
+
+/// 群组成员分摊（共享记账：每位成员的收入 / 支出 / 结余）
+class _MemberBreakdown extends StatelessWidget {
+  const _MemberBreakdown({required this.summary});
+
+  final AccountSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('成员分摊',
+                style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface)),
+            const SizedBox(height: 6),
+            for (final m in summary.byMember)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(
+                  children: [
+                    Icon(Icons.person_outline_rounded,
+                        size: 14, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(m.name.isEmpty ? '成员' : m.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5)),
+                    ),
+                    Text('+${m.income.toStringAsFixed(0)}',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w500)),
+                    const SizedBox(width: 10),
+                    Text('-${m.expense.toStringAsFixed(0)}',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.error,
+                            fontWeight: FontWeight.w500)),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: 84,
+                      child: Text('结余 ${m.balance.toStringAsFixed(2)}',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurface)),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -296,10 +395,12 @@ class _CategoryBreakdown extends StatelessWidget {
 
 /// 单日流水区块
 class _LedgerDaySection extends StatelessWidget {
-  const _LedgerDaySection({required this.group, required this.onTap});
+  const _LedgerDaySection(
+      {required this.group, required this.onTap, this.showOwner = false});
 
   final LedgerDayGroup group;
   final void Function(AccountRecord) onTap;
+  final bool showOwner;
 
   @override
   Widget build(BuildContext context) {
@@ -331,7 +432,10 @@ class _LedgerDaySection extends StatelessWidget {
                 for (int i = 0; i < group.items.length; i++) ...[
                   if (i > 0)
                     const Divider(height: 1, indent: 52, endIndent: 14),
-                  _LedgerTile(record: group.items[i], onTap: () => onTap(group.items[i])),
+                  _LedgerTile(
+                      record: group.items[i],
+                      showOwner: showOwner,
+                      onTap: () => onTap(group.items[i])),
                 ],
               ],
             ),
@@ -356,14 +460,20 @@ class _LedgerDaySection extends StatelessWidget {
 }
 
 class _LedgerTile extends StatelessWidget {
-  const _LedgerTile({required this.record, required this.onTap});
+  const _LedgerTile(
+      {required this.record, required this.onTap, this.showOwner = false});
 
   final AccountRecord record;
   final VoidCallback onTap;
+  final bool showOwner;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final owner = record.ownerName ?? '';
+    final sub = StringBuffer(record.category);
+    if (record.isPrivate) sub.write(' · 隐秘');
+    if (showOwner && owner.isNotEmpty) sub.write(' · @$owner');
     return ListTile(
       dense: true,
       onTap: onTap,
@@ -381,8 +491,12 @@ class _LedgerTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 13.5),
       ),
-      subtitle: Text(record.category,
-          style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
+      subtitle: Text(sub.toString(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              fontSize: 11,
+              color: record.isPrivate ? scheme.tertiary : scheme.onSurfaceVariant)),
       trailing: Text(
         '${record.isIncome ? '+' : '-'}${record.amount.toStringAsFixed(2)}',
         style: TextStyle(

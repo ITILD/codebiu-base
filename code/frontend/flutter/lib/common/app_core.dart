@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../modules/agent/api/agent_service.dart';
 import '../modules/ai/api/ai_service.dart';
+import '../modules/ai/api/conversation_service.dart';
 import '../modules/authorization/api/auth_service.dart';
 import '../modules/authorization/session.dart';
 import '../modules/life/api/life_service.dart';
@@ -25,9 +26,16 @@ class AppCore {
   final AppSettings settings;
   final SessionStore session;
 
+  /// 主 Dio：带鉴权拦截器(Bearer 注入 / 401 刷新重试)
   late final Dio dio;
+
+  /// 裸 Dio：无拦截器。令牌刷新与 401 重试必须走它——
+  /// QueuedInterceptor 的 error 队列是单槽串行的，在 onError 内再用主 Dio 发请求，
+  /// 其响应会排在当前错误处理之后，互相等待导致永久挂起(切换服务器/令牌失效时卡在启动页)。
+  late final Dio rawDio;
   late final AuthService auth;
   late final AiService ai;
+  late final ConversationService conversation;
   late final RagService rag;
   late final AgentService agent;
   late final LifeService life;
@@ -46,15 +54,18 @@ class AppCore {
   }
 
   void _init() {
-    dio = Dio(BaseOptions(
+    final base = BaseOptions(
       baseUrl: settings.baseUrl,
       connectTimeout: const Duration(seconds: 10),
       sendTimeout: const Duration(seconds: 20),
       receiveTimeout: const Duration(seconds: 60),
-    ));
-    dio.interceptors.add(AuthInterceptor(this));
-    auth = AuthService(dio, session);
+    );
+    rawDio = Dio(base);
+    dio = Dio(base)
+      ..interceptors.add(AuthInterceptor(this));
+    auth = AuthService(dio, session, rawDio);
     ai = AiService(dio);
+    conversation = ConversationService(dio);
     rag = RagService(dio);
     agent = AgentService(dio);
     life = LifeService(dio);
@@ -66,6 +77,7 @@ class AppCore {
   void updateBaseUrl(String url) {
     settings.setBaseUrl(url);
     dio.options.baseUrl = url;
+    rawDio.options.baseUrl = url;
   }
 
   /// 将异常转为可读提示

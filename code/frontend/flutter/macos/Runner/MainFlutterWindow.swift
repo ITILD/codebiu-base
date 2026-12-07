@@ -7,8 +7,9 @@ class MainFlutterWindow: NSWindow {
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
-    // 手机尺寸窗口（与移动端界面一致）
-    self.setContentSize(NSSize(width: 420, height: 880))
+    // 桌面端常规窗口比例（页面内部按宽度自适应手机 / 桌面布局）
+    self.setContentSize(NSSize(width: 1280, height: 800))
+    self.minSize = NSSize(width: 960, height: 640)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 

@@ -4,8 +4,9 @@ import 'package:provider/provider.dart';
 import '../providers/life_provider.dart';
 import '../types/life.dart';
 import '../widgets/event_sheet.dart';
+import 'life_home_page.dart';
 
-/// 日程页（纯个人）：月历 + 当日议程 + 新建日程
+/// 日程页：月历 + 当日议程 + 新建日程（个人 / 共享群组）
 class ScheduleTab extends StatefulWidget {
   const ScheduleTab({super.key});
 
@@ -66,6 +67,7 @@ class _ScheduleTabState extends State<ScheduleTab>
           startTime: result.startTime,
           endTime: result.endTime,
           note: result.note,
+          isPrivate: result.isPrivate,
         );
       }
       if (mounted) {
@@ -87,16 +89,23 @@ class _ScheduleTabState extends State<ScheduleTab>
     final life = context.watch<LifeProvider>();
     final byDate = life.eventsByDate;
     final dayEvents = byDate[_selected] ?? const <ScheduleEvent>[];
+    final shared = life.isShared;
+    final moduleOff = shared && !life.moduleEnabled('schedule');
 
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openEvent(),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('新建日程'),
-      ),
+      floatingActionButton: moduleOff
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _openEvent(),
+              icon: const Icon(Icons.add_rounded),
+              label: Text(shared ? '新建群组日程' : '新建日程'),
+            ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 96),
         children: [
+          if (moduleOff)
+            const ModuleDisabledHint(module: '日程')
+          else ...[
           _MonthCalendar(
             month: _month,
             selected: _selected,
@@ -110,8 +119,10 @@ class _ScheduleTabState extends State<ScheduleTab>
             dateKey: _selected,
             events: dayEvents,
             loading: life.scheduleLoading,
+            showOwner: shared,
             onEdit: _openEvent,
           ),
+          ],
         ],
       ),
     );
@@ -277,12 +288,14 @@ class _AgendaCard extends StatelessWidget {
     required this.events,
     required this.loading,
     required this.onEdit,
+    this.showOwner = false,
   });
 
   final String dateKey;
   final List<ScheduleEvent> events;
   final bool loading;
   final void Function(ScheduleEvent) onEdit;
+  final bool showOwner;
 
   @override
   Widget build(BuildContext context) {
@@ -368,10 +381,44 @@ class _AgendaCard extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(e.title,
-                                      style: const TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w500)),
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(e.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w500)),
+                                      ),
+                                      if (e.isPrivate) ...[
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6, vertical: 1),
+                                          decoration: BoxDecoration(
+                                            color: scheme.tertiary
+                                                .withValues(alpha: 0.12),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: Text('隐秘',
+                                              style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: scheme.tertiary)),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  if ((e.ownerName ?? '').isNotEmpty && showOwner)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 2),
+                                      child: Text('@${e.ownerName}',
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              color: scheme.onSurfaceVariant)),
+                                    ),
                                   if (e.note.isNotEmpty)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 2),

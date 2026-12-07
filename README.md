@@ -34,71 +34,75 @@
 
 ## 目录
 
-- [界面预览](#preview)
-- [项目亮点](#highlights)
-- [架构主轴：Model / Skill / Agent](#architecture)
-- [核心能力](#capabilities)
-- [快速开始](#quickstart)
-- [文档导航：设计 · 开发 · 优化 · 部署](#docs)
-- [AI 原生协作（开箱即用）](#ai)
-- [仓库结构](#structure)
-- [版本与分支](#versioning)
-- [社区与贡献](#community)
+| 了解项目 | 上手与协作 |
+| :--- | :--- |
+| [界面预览](#preview) | [快速开始](#quickstart) |
+| [项目亮点](#highlights) | [文档导航：设计 · 开发 · 优化 · 部署](#docs) |
+| [架构主轴：Model / Skill / Agent](#architecture) | [AI 原生协作（开箱即用）](#ai) |
+| [核心能力](#capabilities) | [仓库结构](#structure) |
+| [版本与分支](#versioning) | [社区与贡献](#community) |
 
 <a id="preview" name="preview"></a>
 
 ## 界面预览
 
-**Web 端（Vue3，亮 / 暗双主题）**
+**Web 端（Vue3）** — 首页（亮 / 暗）与 AI 助手问答
 
 <p align="center">
-  <img src="doc/images/screenshots/web-home.png" width="49%" alt="Web 首页：自然笔记风格，应用入口卡片" />
-  <img src="doc/images/screenshots/web-admin.png" width="49%" alt="Web 后台工作台：系统概览与快捷入口" />
-</p>
-<p align="center">
-  <img src="doc/images/screenshots/web-home-dark.png" width="49%" alt="Web 首页暗色主题" />
-  <img src="doc/images/screenshots/web-login.png" width="49%" alt="Web 登录弹窗" />
+  <img src="doc/images/screenshots/web-home.png" width="32%" alt="Web 首页（亮色）" />
+  <img src="doc/images/screenshots/web-home-dark.png" width="32%" alt="Web 首页（暗色）" />
+  <img src="doc/images/screenshots/web-chat.png" width="32%" alt="Web AI 助手问答" />
 </p>
 
-**跨端客户端（Flutter，手机与 PC 桌面同尺寸界面）**
+**跨端客户端（Flutter）** — 手机与 PC 桌面同源，均支持明 / 暗主题
 
-<p align="center">
-  <img src="doc/images/screenshots/app-login.png" width="23%" alt="客户端登录页" />
-  <img src="doc/images/screenshots/app-chat.png" width="23%" alt="AI 助手对话首页：新对话空态功能入口（浅色）" />
-  <img src="doc/images/screenshots/app-chat-dark.png" width="23%" alt="AI 助手对话首页（暗色）" />
-</p>
+<table align="center">
+  <tr align="center">
+    <th width="24%">手机</th>
+    <th width="76%">PC 桌面</th>
+  </tr>
+  <tr align="center" valign="middle">
+    <td><img src="doc/images/screenshots/app-chat.png" width="170" alt="手机 · 亮色" /></td>
+    <td><img src="doc/images/screenshots/app-chat-desktop.png" width="620" alt="PC 桌面 · 亮色" /></td>
+  </tr>
+  <tr align="center" valign="middle">
+    <td><img src="doc/images/screenshots/app-chat-dark.png" width="170" alt="手机 · 暗色" /></td>
+    <td><img src="doc/images/screenshots/app-chat-desktop-dark.png" width="620" alt="PC 桌面 · 暗色" /></td>
+  </tr>
+</table>
+
+对话与后端共用 AG-UI 流式协议（检索状态、思考、工具调用、引用、任务清单逐事件渲染），支持交互卡片澄清、在线 / 本地双模式、智能体切换与明暗主题；桌面采用 1280×800 常规 AI 客户端布局（左侧会话侧栏 + 宽内容区），窄窗口自动回退手机布局。
 
 <a id="highlights" name="highlights"></a>
 
 ## 项目亮点
 
-- **三层一等公民**：Model 供给、Skill 能力、Agent 编排逐级抽象，`ai / static / hybrid` 三种形态平权治理。
-- **零模型可运行**：不配置任何大模型，`static_func / static_skill / rule Agent` 链路依然完整可用。
-- **三条入口一个运行时**：页面 Controller、对话 Agent Tool Adapter、Celery Task Executor 全部汇合到 `SkillRuntime.invoke()`，同一能力只有一份实现。
-- **文档先行 + AI 可执行**：需求登记、三层归类、代码回收、同步巡检、交付验收都固化为可拖入 AI IDE 的 Skill。
-- **多端一致**：Web 端、Flutter 客户端与后端模块同名、分层同构，权限码与接口契约共用一套。
-- **生产可用底座**：JWT 双令牌、Casbin 域分离 RBAC、Alembic 迁移、Docker 编排、离线部署与跨版本升级齐备。
+| 亮点 | 一句话说明 |
+| :--- | :--- |
+| **三层一等公民** | Model 供给、Skill 能力、Agent 编排逐级抽象，`ai / static / hybrid` 三种形态平权治理 |
+| **零模型可运行** | 不配置任何大模型，`static_func / static_skill / rule Agent` 链路依然完整可用 |
+| **三条入口，一个运行时** | 页面 Controller、对话 Tool Adapter、Celery 执行器统一汇合到 `SkillRuntime.invoke()`，同一能力只有一份实现 |
+| **文档先行，AI 可执行** | 需求登记、三层归类、代码回收、同步巡检、交付验收固化为可拖入 AI IDE 的 Skill |
+| **多端同构** | Web、Flutter 与后端模块同名、分层同构，权限码与接口契约共用一套 |
+| **生产可用底座** | JWT 双令牌、Casbin 域分离 RBAC、Alembic 迁移、Docker 编排、离线部署与跨版本升级齐备 |
 
 <a id="architecture" name="architecture"></a>
 
 ## 架构主轴：Model / Skill / Agent
 
-平台只认三种一等公民，抽象与能力逐级增大；每层都有 **ai / static / hybrid** 三种能力来源，规则能力与 AI 能力在契约、队列、治理上完全平权。
+平台只认三种一等公民，抽象逐级增大；每层都有 **ai / static / hybrid** 三种能力来源，规则能力与 AI 能力在契约、队列、治理上完全平权。
 
-```text
-Agent 编排层   ai_agent(ReAct) │ static_agent(固定工作流) │ hybrid
-      │        例：kb_ingest_agent、builtin_thinking、ops_agent
-Skill 能力层   ai_skill │ static_skill │ hybrid
-      │        例：doc_parse、doc_chunk_index、sys.container_*
-Model 供给层   ai_model(chat/embeddings/rerank/ocr/asr/tts) │ static_func(固定规则函数)
-      │        例：Qwen 主模型、MinerU 解析引擎(经 Skill 包装)、哈希/正则/校验器
-Service 领域层 领域逻辑 / 事务 / 权限过滤 / DAO（既有，不变）
+```mermaid
+flowchart TB
+    A["Agent 编排层<br/>ai_agent · static_agent · hybrid"] --> S["Skill 能力层<br/>ai_skill · static_skill · hybrid"]
+    S --> M["Model 供给层<br/>ai_model · static_func"]
+    S -.-> V["Service 领域层<br/>领域逻辑 · 事务 · 权限 · DAO"]
 ```
 
 - **依赖单向**：`Agent → Skill → Model(可选) → Service`；Model 不调用任何东西，Skill 不互相编排，Agent 不调用 Agent。
 - **新功能先归类**：模型或固定规则函数 → Model；单次、可复用的执行单元 → Skill；多步编排或会话上下文 → Agent；普通 CRUD / 展示 → Controller + Service。
 
-权威契约见 [04-AI能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md)，对话执行协议见 [05-对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md)。
+> 权威契约：[04-AI能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md) ｜ 对话执行协议：[05-对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md)
 
 <a id="capabilities" name="capabilities"></a>
 
@@ -115,9 +119,17 @@ Service 领域层 领域逻辑 / 事务 / 权限过滤 / DAO（既有，不变�
 
 > 上表只做概览；三层契约、执行协议与能力边界的权威描述见 [04-AI能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md) 与 [05-对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md)，需求台账见 [需求功能登记册](doc/02-设计文档/00-需求功能登记册.md)。
 
+<p align="right"><sub><a href="#toc">返回目录</a></sub></p>
+
 <a id="quickstart" name="quickstart"></a>
 
 ## 快速开始
+
+| 端 | 技术栈 | 本地入口 |
+| :--- | :--- | :--- |
+| 后端 | Python 3.13 · FastAPI · SQLAlchemy 2.0（异步） | http://127.0.0.1:6666/docs |
+| Web | Vue3 · TypeScript · Vite · Element Plus | http://localhost:8888 |
+| 客户端 | Flutter（手机 / 桌面自适应） | App 内「设置 → 服务器连接」 |
 
 ```bash
 # 后端（端口 6666；依赖 PostgreSQL / Redis / Milvus）
@@ -132,7 +144,7 @@ cd code/frontend/vue3
 pnpm i
 pnpm run dev                 # http://localhost:8888（代理 /base_server → 后端）
 
-# 跨端客户端（手机与 PC 桌面同构，桌面窗口 420×880 手机尺寸）
+# 跨端客户端（手机 / PC 桌面自适应；桌面默认 1280×800）
 cd code/frontend/flutter
 flutter pub get
 flutter run -d linux          # 桌面；真机用 flutter devices 查 id 后 -d <id>
@@ -151,55 +163,36 @@ flutter run -d linux          # 桌面；真机用 flutter devices 查 id 后 -d
 
 > 文档分层归属与防冗余规则以 [doc/README.md](doc/README.md) 为唯一事实来源；本节只是按任务组织的快捷入口。
 
-### 设计（先想清楚，再动手）
 
-| 主题 | 入口 |
+| 设计 |  |
 | :--- | :--- |
-| 需求台账与批准门禁 | [需求功能登记册](doc/02-设计文档/00-需求功能登记册.md) |
-| 角色、场景与功能边界 | [需求分析](doc/02-设计文档/01-需求分析.md) |
-| 模块划分与数据流 | [总体架构与功能设计](doc/02-设计文档/02-总体架构与功能设计.md) |
-| 权限模型（角色 / 域 / 数据权限） | [权限设计](doc/02-设计文档/03-权限设计.md) |
-| AI 三层契约（Model / Skill / Agent） | [AI 能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md) |
-| 对话执行协议（五拍 / 有界 ReAct） | [对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md) |
-| 智能体场景与验收闸门 | [AI 智能体场景设计](doc/02-设计文档/06-AI智能体场景设计.md) |
-| 需求卡格式 | [需求卡模板](doc/02-设计文档/99-需求卡模板.md) |
+| [需求功能登记册](doc/02-设计文档/00-需求功能登记册.md)（台账与批准门禁） | [需求分析](doc/02-设计文档/01-需求分析.md)（角色 / 场景 / 边界） |
+| [总体架构与功能设计](doc/02-设计文档/02-总体架构与功能设计.md)（模块与数据流） | [权限设计](doc/02-设计文档/03-权限设计.md)（角色 / 域 / 数据权限） |
+| [AI 能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md)（三层契约） | [对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md)（五拍 / 有界 ReAct） |
+| [AI 智能体场景设计](doc/02-设计文档/06-AI智能体场景设计.md)（场景与验收闸门） | [需求卡模板](doc/02-设计文档/99-需求卡模板.md) |
 
-### 开发（按端落地）
-
-| 范围 | 入口 |
+| 开发 |  |
 | :--- | :--- |
-| 新功能开发流程（文档先行 → 联调交付） | [开发流程](doc/03-规范/开发流程.md) |
-| 通用代码规范 | [代码规范](doc/03-规范/代码规范.md) |
-| 需求状态机与豁免规则 | [需求与功能管理](doc/03-规范/需求与功能管理.md) |
-| 后端分层、目录、配置、迁移、权限、AI 能力 | [后端开发指南](code/backend/server_py/doc/dev/01-开发指南.md) · [目录结构](code/backend/server_py/doc/dev/02-目录结构.md) · [数据库迁移](code/backend/server_py/doc/dev/04-数据库迁移.md) |
-| Web 前端自动路由、HTTP、主题、菜单权限 | [前端开发指南](code/frontend/vue3/doc/dev/01-开发指南.md) · [权限与菜单](code/frontend/vue3/doc/dev/05-权限与菜单.md) |
-| Flutter 客户端四层分层与打包 | [客户端开发指南](code/frontend/flutter/doc/dev/01-开发指南.md) |
-| 可拖入 AI IDE 的开发 Skill | [开发 Skill 入口](doc/05-开发skill/README.md) |
+| [开发流程](doc/03-规范/开发流程.md)（文档先行 → 联调交付） | [代码规范](doc/03-规范/代码规范.md) |
+| [需求与功能管理](doc/03-规范/需求与功能管理.md)（状态机与豁免） | [后端开发指南](code/backend/server_py/doc/dev/01-开发指南.md)（[目录结构](code/backend/server_py/doc/dev/02-目录结构.md) · [数据库迁移](code/backend/server_py/doc/dev/04-数据库迁移.md)） |
+| [前端开发指南](code/frontend/vue3/doc/dev/01-开发指南.md)（[权限与菜单](code/frontend/vue3/doc/dev/05-权限与菜单.md)） | [客户端开发指南](code/frontend/flutter/doc/dev/01-开发指南.md)（四层分层与打包） |
+| [开发 Skill 入口](doc/05-开发skill/README.md)（可拖入 AI IDE） | |
 
-### 优化（性能、体验与可维护性）
-
-| 主题 | 入口 |
+| 优化 |  |
 | :--- | :--- |
-| 后端内存与启动性能 | [内存优化指南](code/backend/server_py/doc/dev/08-内存与性能.md) |
-| 前端视觉主题与明暗双模 | [视觉主题规范](code/frontend/vue3/doc/dev/02-视觉主题规范.md) |
-| 前端样式写入边界 | [样式写入规范](code/frontend/vue3/doc/dev/03-样式写入规范.md) |
-| 多端响应式布局 | [响应式规范](code/frontend/vue3/doc/dev/04-响应式规范.md) |
-| 客户端代码规范与分层约束 | [客户端代码规范](code/frontend/flutter/doc/dev/02-代码规范.md) |
-| 任务与调度稳定性 | [任务与调度运维](deveops/运维手册/任务与调度运维.md) |
-| 数据库容量、备份与恢复 | [数据库运维](deveops/运维手册/数据库运维.md) |
+| [内存优化指南](code/backend/server_py/doc/dev/08-内存与性能.md)（内存与启动性能） | [视觉主题规范](code/frontend/vue3/doc/dev/02-视觉主题规范.md)（明暗双模） |
+| [样式写入规范](code/frontend/vue3/doc/dev/03-样式写入规范.md)（样式边界） | [响应式规范](code/frontend/vue3/doc/dev/04-响应式规范.md)（多端布局） |
+| [客户端代码规范](code/frontend/flutter/doc/dev/02-代码规范.md)（分层约束） | [任务与调度运维](deveops/运维手册/任务与调度运维.md)（稳定性） |
+| [数据库运维](deveops/运维手册/数据库运维.md)（容量 / 备份 / 恢复） | |
 
-### 部署（本机 → 生产）
-
-| 阶段 | 入口 |
+| 部署 |  |
 | :--- | :--- |
-| 部署总览与四套件 | [deveops](deveops/README.md) |
-| 服务器环境准备 | [环境准备](deveops/部署指南/环境准备.md) |
-| Docker 编排部署 | [Docker 部署](deveops/部署指南/Docker部署.md) |
-| 镜像与产物构建 | [打包构建](deveops/部署指南/打包构建.md) |
-| 配置分层、建库、首启初始化 | [配置与数据库初始化](deveops/运维手册/配置与数据库初始化.md) |
-| 版本 A → B 升级、数据兼容与回滚 | [版本升级与数据库迁移](deveops/运维手册/版本升级与数据库迁移.md) |
-| 日常发布流程 | [发布流程](deveops/运维手册/发布流程.md) |
-| 客户端 APK / 桌面端打包 | [客户端打包脚本](deveops/运维脚本/4-客户端/) |
+| [deveops](deveops/README.md)（部署总览与四套件） | [环境准备](deveops/部署指南/环境准备.md)（服务器） |
+| [Docker 部署](deveops/部署指南/Docker部署.md) | [打包构建](deveops/部署指南/打包构建.md)（镜像与产物） |
+| [配置与数据库初始化](deveops/运维手册/配置与数据库初始化.md)（配置分层 / 建库 / 首启） | [版本升级与数据库迁移](deveops/运维手册/版本升级与数据库迁移.md)（A → B / 回滚） |
+| [发布流程](deveops/运维手册/发布流程.md) | [客户端打包脚本](deveops/运维脚本/4-客户端/)（APK / 桌面端） |
+
+<p align="right"><sub><a href="#toc">返回目录</a></sub></p>
 
 <a id="ai" name="ai"></a>
 
@@ -218,10 +211,14 @@ flutter run -d linux          # 桌面；真机用 flutter devices 查 id 后 -d
 
 **工作方式**：需求 → 文档先行（登记册 + 需求卡 + 设计/契约）→ 人批准 → 三层归类后开发 → 代码-文档同步交付。所有入口文件都指向 [README_AI.md](README_AI.md)，不重复定义规则。
 
-1. **文档先行门禁**：新需求先改 `doc/`，状态置「已批准」后才允许写功能代码；缺陷/文档/纯重构/依赖升级走豁免但需留痕。
-2. **三层归类**：任何功能先过 [04 §2.6 判定树](doc/02-设计文档/04-AI能力平台架构设计.md)，结果写进需求卡。
-3. **代码-文档同步**：关键代码入口带 `@doc-sync` 标记，[doc/doc-manifest.yaml](doc/doc-manifest.yaml) 维护文档与代码映射。
-4. **开发 Skill**：[doc/05-开发skill/](doc/05-开发skill/README.md) 提供纯 Markdown prompt skill，可拖入 AI IDE 或由 AI 自动发现。
+| 机制 | 落地方式 |
+| :--- | :--- |
+| **文档先行门禁** | 新需求先改 `doc/`，状态置「已批准」后才允许写功能代码；缺陷/文档/纯重构/依赖升级走豁免但需留痕 |
+| **三层归类** | 任何功能先过 [04 §2.6 判定树](doc/02-设计文档/04-AI能力平台架构设计.md)，结果写进需求卡 |
+| **代码-文档同步** | 关键代码入口带 `@doc-sync` 标记，[doc/doc-manifest.yaml](doc/doc-manifest.yaml) 维护文档与代码映射 |
+| **开发 Skill** | [doc/05-开发skill/](doc/05-开发skill/README.md) 提供纯 Markdown prompt skill，可拖入 AI IDE 或由 AI 自动发现 |
+
+<p align="right"><sub><a href="#toc">返回目录</a></sub></p>
 
 <a id="structure" name="structure"></a>
 
@@ -231,7 +228,7 @@ flutter run -d linux          # 桌面；真机用 flutter devices 查 id 后 -d
 codebiu_base/
 ├── code/backend/server_py/   # 后端基线：Python 3.13 + FastAPI + SQLAlchemy 2.0(异步) + PostgreSQL
 ├── code/frontend/vue3/       # Web 前端：Vue3 + TypeScript + Vite + Element Plus + UnoCSS + Pinia
-├── code/frontend/flutter/    # 跨端客户端：Flutter（Android/iOS/Linux/Windows/macOS，手机尺寸界面）
+├── code/frontend/flutter/    # 跨端客户端：Flutter（Android/iOS/Linux/Windows/macOS，手机 / 桌面自适应）
 ├── doc/                      # 项目级文档：入门 / 设计 / 规范 / 测试报告 / 开发 Skill
 │   ├── 02-设计文档/04-AI能力平台架构设计.md   # 三层契约唯一权威
 │   ├── 02-设计文档/05-对话智能体与执行协议设计.md
@@ -245,15 +242,19 @@ codebiu_base/
 └── .github / .cursor / .trae # Copilot / Cursor / Trae 规则入口
 ```
 
+<p align="right"><sub><a href="#toc">返回目录</a></sub></p>
+
 <a id="versioning" name="versioning"></a>
 
 ## 版本与分支
 
-版本号规则、分支策略与回滚流程统一见 [版本管理规范](doc/03-规范/版本管理.md)。
+版本号规则、分支策略与回滚流程统一见 [版本管理规范](doc/03-规范/版本管理.md)；分支约定：`dev` 开发，PR 审查后合入 `main`。
 
-- 当前包版本：后端 `0.1.1`（`pyproject.toml`）、Web 前端 `1.3.0`（`package.json`）、客户端 `0.1.0+2`（`pubspec.yaml`）
-- 各端变更记录：[后端](code/backend/server_py/doc/tag_doc/version_info.md) · [前端](code/frontend/vue3/doc/tag_doc/version_info.md) · [客户端](code/frontend/flutter/doc/tag_doc/version_info.md)
-- 分支：`dev` 开发，PR 审查后合入 `main`
+| 端 | 当前版本 | 变更记录 |
+| :--- | :--- | :--- |
+| 后端 | `0.1.1`（`pyproject.toml`） | [后端版本记录](code/backend/server_py/doc/tag_doc/version_info.md) |
+| Web 前端 | `1.3.0`（`package.json`） | [前端版本记录](code/frontend/vue3/doc/tag_doc/version_info.md) |
+| 客户端 | `0.1.0+2`（`pubspec.yaml`） | [客户端版本记录](code/frontend/flutter/doc/tag_doc/version_info.md) |
 
 <a id="community" name="community"></a>
 
@@ -271,5 +272,5 @@ codebiu_base/
 ---
 
 <p align="center">
-  <sub><a href="README.en.md">English</a></sub>
+  <sub><a href="#toc">返回目录</a></sub> ｜ <sub><a href="README.en.md">English</a></sub>
 </p>

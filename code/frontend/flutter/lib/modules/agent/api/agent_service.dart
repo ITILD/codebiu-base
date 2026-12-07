@@ -14,6 +14,7 @@ class AgentInfo {
     this.ownerUserId,
     this.agentKind = 'chat',
     this.decisionMode = 'model',
+    this.chatModes = const {},
   });
 
   final String id;
@@ -32,19 +33,33 @@ class AgentInfo {
   /// 决策方式：rule 固定步骤 / model 模型决策 / hybrid 混合
   final String decisionMode;
 
+  /// 对话模式配置：{ fast|thinking: { think_level, search_rounds, max_loops } }
+  Map<String, dynamic> chatModes;
+
+  /// 内置对话智能体（快速 / 思考）可编辑运行参数
+  bool get isBuiltinChat =>
+      isBuiltin && (id == 'builtin_fast' || id == 'builtin_thinking');
+
+  /// 本形态可否进入对话（job 类不提供对话入口）
+  bool get canChat => agentKind != 'job';
+
   factory AgentInfo.fromJson(Map<String, dynamic> json) => AgentInfo(
         id: json['id']?.toString() ?? '',
         name: json['name']?.toString() ?? '',
         description: _str(json['description']),
         defaultPrompt: _str(json['default_prompt']),
         defaultProjectIds:
-            (json['default_project_ids'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+            (json['default_project_ids'] as List?)?.map((e) => e.toString()).toList() ??
+                const [],
         skills: (json['skills'] as List?)?.map((e) => e.toString()).toList() ?? const [],
         isPublic: json['is_public'] as bool? ?? false,
         isBuiltin: json['is_builtin'] as bool? ?? false,
         ownerUserId: _str(json['owner_user_id']),
         agentKind: json['agent_kind']?.toString() ?? 'chat',
         decisionMode: json['decision_mode']?.toString() ?? 'model',
+        chatModes: json['chat_modes'] is Map
+            ? (json['chat_modes'] as Map).cast<String, dynamic>()
+            : const {},
       );
 
   static String? _str(dynamic v) {
@@ -59,6 +74,7 @@ class AgentInfo {
         'default_project_ids': defaultProjectIds,
         'skills': skills,
         'is_public': isPublic,
+        if (chatModes.isNotEmpty) 'chat_modes': chatModes,
       };
 }
 
@@ -95,6 +111,44 @@ class AgentSkill {
       agentCallable: json['agent_callable'] as bool? ?? true,
     );
   }
+}
+
+/// 提示词库条目（/agent/prompts）
+class AgentPrompt {
+  AgentPrompt({
+    required this.id,
+    required this.name,
+    this.description = '',
+    required this.content,
+    this.isPublic = false,
+    this.isBuiltin = false,
+    this.ownerUserId,
+  });
+
+  final String id;
+  String name;
+  String description;
+  String content;
+  bool isPublic;
+  final bool isBuiltin;
+  final String? ownerUserId;
+
+  factory AgentPrompt.fromJson(Map<String, dynamic> json) => AgentPrompt(
+        id: json['id']?.toString() ?? '',
+        name: json['name']?.toString() ?? '',
+        description: json['description']?.toString() ?? '',
+        content: json['content']?.toString() ?? '',
+        isPublic: json['is_public'] as bool? ?? false,
+        isBuiltin: json['is_builtin'] as bool? ?? false,
+        ownerUserId: json['owner_user_id']?.toString(),
+      );
+
+  Map<String, dynamic> toCreate() => {
+        'name': name,
+        'description': description,
+        'content': content,
+        'is_public': isPublic,
+      };
 }
 
 /// 智能体服务（前缀 /agent，全部需 Bearer；自建助手登录即可读写）
@@ -135,5 +189,41 @@ class AgentService {
 
   Future<void> delete(String id) async {
     await _dio.delete('/agent/agents/$id');
+  }
+
+  // ============================== 提示词库 ==============================
+
+  /// 提示词列表（scope: mine=我的 / public=公开；分页）
+  Future<List<AgentPrompt>> prompts({
+    String scope = 'mine',
+    String keyword = '',
+    int page = 1,
+    int size = 100,
+  }) async {
+    final resp = await _dio.get('/agent/prompts', queryParameters: {
+      'scope': scope,
+      if (keyword.isNotEmpty) 'keyword': keyword,
+      'page': page,
+      'size': size,
+    });
+    final data = resp.data;
+    final items = data is Map ? data['items'] : data;
+    if (items is! List) return const [];
+    return items
+        .whereType<Map>()
+        .map((e) => AgentPrompt.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<void> createPrompt(AgentPrompt p) async {
+    await _dio.post('/agent/prompts', data: p.toCreate());
+  }
+
+  Future<void> updatePrompt(AgentPrompt p) async {
+    await _dio.put('/agent/prompts/${p.id}', data: p.toCreate());
+  }
+
+  Future<void> deletePrompt(String id) async {
+    await _dio.delete('/agent/prompts/$id');
   }
 }

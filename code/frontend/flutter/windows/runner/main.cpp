@@ -26,8 +26,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
-  // 手机尺寸窗口（与移动端界面一致）
-  Win32Window::Size size(420, 880);
+  // 桌面端常规窗口比例（页面内部按宽度自适应手机 / 桌面布局）
+  Win32Window::Size size(1280, 800);
   if (!window.Create(L"CodeBiu", origin, size)) {
     return EXIT_FAILURE;
   }

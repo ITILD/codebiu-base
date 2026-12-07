@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../types/life.dart';
 
-/// 新建/编辑日程 底部弹层（纯个人日程）
+/// 新建/编辑日程 底部弹层（个人 / 群组共享；隐秘内容仅本人可见）
 class EventSheet extends StatefulWidget {
   const EventSheet({super.key, this.event, required this.initialDate});
 
@@ -21,6 +21,7 @@ class EventSheetResult {
     this.startTime,
     this.endTime,
     this.note = '',
+    this.isPrivate = false,
     this.delete = false,
   });
 
@@ -29,6 +30,7 @@ class EventSheetResult {
   final String? startTime;
   final String? endTime;
   final String note;
+  final bool isPrivate;
   final bool delete;
 }
 
@@ -38,6 +40,7 @@ class _EventSheetState extends State<EventSheet> {
   late String _date;
   String? _start;
   String? _end;
+  late bool _isPrivate;
 
   bool get _isEdit => widget.event != null;
 
@@ -50,6 +53,7 @@ class _EventSheetState extends State<EventSheet> {
     _date = widget.initialDate;
     _start = e?.startTime;
     _end = e?.endTime;
+    _isPrivate = e?.isPrivate ?? false;
   }
 
   @override
@@ -119,6 +123,7 @@ class _EventSheetState extends State<EventSheet> {
       startTime: _start,
       endTime: _end,
       note: _note.text.trim(),
+      isPrivate: _isPrivate,
     ));
   }
 
@@ -198,7 +203,17 @@ class _EventSheetState extends State<EventSheet> {
                 border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 20),
+            SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: const Text('隐秘', style: TextStyle(fontSize: 13)),
+              subtitle: Text('仅自己可见，不进入群组共享',
+                  style: TextStyle(
+                      fontSize: 11.5, color: scheme.onSurfaceVariant)),
+              value: _isPrivate,
+              onChanged: (v) => setState(() => _isPrivate = v),
+            ),
+            const SizedBox(height: 12),
             Row(
               children: [
                 if (_isEdit) ...[

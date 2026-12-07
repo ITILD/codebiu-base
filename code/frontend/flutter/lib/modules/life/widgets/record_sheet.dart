@@ -24,6 +24,7 @@ class RecordSheetResult {
     required this.amount,
     required this.occurredDate,
     required this.note,
+    this.isPrivate = false,
     this.delete = false,
   });
 
@@ -32,6 +33,7 @@ class RecordSheetResult {
   final double amount;
   final String occurredDate;
   final String note;
+  final bool isPrivate;
   final bool delete;
 }
 
@@ -47,6 +49,7 @@ class _RecordSheetState extends State<RecordSheet> {
   late String _kind;
   late String _category;
   late String _date;
+  late bool _isPrivate;
 
   bool get _isEdit => widget.record != null;
 
@@ -57,6 +60,7 @@ class _RecordSheetState extends State<RecordSheet> {
     _kind = r?.kind ?? 'expense';
     _category = r?.category ?? '餐饮';
     _date = r?.occurredDate ?? _today();
+    _isPrivate = r?.isPrivate ?? false;
     _amount = TextEditingController(
         text: r == null ? '' : r.amount.toStringAsFixed(2));
     _note = TextEditingController(text: r?.note ?? '');
@@ -108,6 +112,7 @@ class _RecordSheetState extends State<RecordSheet> {
       amount: amount,
       occurredDate: _date,
       note: _note.text.trim(),
+      isPrivate: _isPrivate,
     ));
   }
 
@@ -244,7 +249,18 @@ class _RecordSheetState extends State<RecordSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 6),
+            SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: const Text('隐秘', style: TextStyle(fontSize: 13)),
+              subtitle: Text('仅自己可见，不进入群组共享与统计',
+                  style: TextStyle(
+                      fontSize: 11.5, color: scheme.onSurfaceVariant)),
+              value: _isPrivate,
+              onChanged: (v) => setState(() => _isPrivate = v),
+            ),
+            const SizedBox(height: 14),
             Row(
               children: [
                 if (_isEdit) ...[

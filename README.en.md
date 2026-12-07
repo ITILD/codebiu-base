@@ -34,50 +34,57 @@
 
 ## Table of contents
 
-- [Screenshots](#preview)
-- [Highlights](#highlights)
-- [Architectural spine: Model / Skill / Agent](#architecture)
-- [Core capabilities](#capabilities)
-- [Quick start](#quickstart)
-- [Documentation: design · develop · optimize · deploy](#docs)
-- [AI-native collaboration (works out of the box)](#ai)
-- [Repository layout](#structure)
-- [Versioning and branches](#versioning)
-- [Community and contributing](#community)
+| Understand the project | Get started & collaborate |
+| :--- | :--- |
+| [Screenshots](#preview) | [Quick start](#quickstart) |
+| [Highlights](#highlights) | [Documentation: design · develop · optimize · deploy](#docs) |
+| [Architectural spine: Model / Skill / Agent](#architecture) | [AI-native collaboration (works out of the box)](#ai) |
+| [Core capabilities](#capabilities) | [Repository layout](#structure) |
+| [Versioning and branches](#versioning) | [Community and contributing](#community) |
 
 <a id="preview"></a>
 
 ## Screenshots
 
-**Web app (Vue3, light / dark themes)**
+**Web app (Vue3)** — home (light / dark) and AI assistant Q&A
 
 <p align="center">
-  <img src="doc/images/screenshots/web-home.png" width="49%" alt="Web home: nature-notebook style with app entry cards" />
-  <img src="doc/images/screenshots/web-admin.png" width="49%" alt="Web admin workbench: system overview and shortcuts" />
-</p>
-<p align="center">
-  <img src="doc/images/screenshots/web-home-dark.png" width="49%" alt="Web home in dark theme" />
-  <img src="doc/images/screenshots/web-login.png" width="49%" alt="Web login dialog" />
+  <img src="doc/images/screenshots/web-home.png" width="32%" alt="Web home (light)" />
+  <img src="doc/images/screenshots/web-home-dark.png" width="32%" alt="Web home (dark)" />
+  <img src="doc/images/screenshots/web-chat.png" width="32%" alt="Web AI assistant Q&A" />
 </p>
 
-**Cross-platform client (Flutter, phone-sized UI on mobile and PC desktop)**
+**Cross-platform client (Flutter)** — same codebase on mobile and PC desktop, both with light / dark themes
 
-<p align="center">
-  <img src="doc/images/screenshots/app-login.png" width="23%" alt="Client login page" />
-  <img src="doc/images/screenshots/app-chat.png" width="23%" alt="AI assistant home with new-chat feature entry (light)" />
-  <img src="doc/images/screenshots/app-chat-dark.png" width="23%" alt="AI assistant home (dark)" />
-</p>
+<table align="center">
+  <tr align="center">
+    <th width="24%">Mobile</th>
+    <th width="76%">PC desktop</th>
+  </tr>
+  <tr align="center" valign="middle">
+    <td><img src="doc/images/screenshots/app-chat.png" width="170" alt="Mobile · light" /></td>
+    <td><img src="doc/images/screenshots/app-chat-desktop.png" width="620" alt="PC desktop · light" /></td>
+  </tr>
+  <tr align="center" valign="middle">
+    <td><img src="doc/images/screenshots/app-chat-dark.png" width="170" alt="Mobile · dark" /></td>
+    <td><img src="doc/images/screenshots/app-chat-desktop-dark.png" width="620" alt="PC desktop · dark" /></td>
+  </tr>
+</table>
+
+The client shares the backend AG-UI streaming protocol (retrieval status, reasoning, tool calls, citations and the task checklist render as events arrive), with interaction cards, online/local modes, agent switching and light/dark themes. Desktop uses a mainstream 1280×800 AI-client layout (left session sidebar + wide content), falling back to the phone layout on narrow windows.
 
 <a id="highlights"></a>
 
 ## Highlights
 
-- **Three first-class citizens**: Model supply, Skill capability and Agent orchestration increase in abstraction, each with `ai / static / hybrid` forms governed equally.
-- **Runs without models**: with zero model configuration, `static_func / static_skill / rule Agent` chains still work end to end.
-- **Three entry points, one runtime**: Web Controller, Agent Tool Adapter and Celery Task Executor all converge on `SkillRuntime.invoke()` — each capability has exactly one implementation.
-- **Docs-first and AI-executable**: requirement intake, three-layer classification, code reclamation, sync audit and delivery acceptance are packaged as AI-IDE skills.
-- **Multi-end consistency**: Web, Flutter client and backend share module names, layering, permission codes and API contracts.
-- **Production-ready base**: JWT dual tokens, Casbin domain RBAC, Alembic migrations, Docker orchestration, offline deployment and cross-version upgrades.
+| Highlight | In one line |
+| :--- | :--- |
+| **Three first-class citizens** | Model supply, Skill capability and Agent orchestration increase in abstraction, each with `ai / static / hybrid` forms governed equally |
+| **Runs without models** | With zero model configuration, `static_func / static_skill / rule Agent` chains still work end to end |
+| **Three entry points, one runtime** | Web Controller, Agent Tool Adapter and Celery Task Executor converge on `SkillRuntime.invoke()` — each capability has exactly one implementation |
+| **Docs-first, AI-executable** | Requirement intake, three-layer classification, code reclamation, sync audit and delivery acceptance are packaged as AI-IDE skills |
+| **Multi-end consistency** | Web, Flutter client and backend share module names, layering, permission codes and API contracts |
+| **Production-ready base** | JWT dual tokens, Casbin domain RBAC, Alembic migrations, Docker orchestration, offline deployment and cross-version upgrades |
 
 <a id="architecture"></a>
 
@@ -85,20 +92,17 @@
 
 The platform recognizes exactly three first-class citizens, with increasing abstraction and capability; each layer has **ai / static / hybrid** forms, and rule-based and AI capabilities are fully equal in contract, queueing and governance.
 
-```text
-Agent orchestration   ai_agent (ReAct) │ static_agent (fixed workflow) │ hybrid
-      │               e.g. kb_ingest_agent, builtin_thinking, ops_agent
-Skill capability      ai_skill │ static_skill │ hybrid
-      │               e.g. doc_parse, doc_chunk_index, sys.container_*
-Model supply          ai_model (chat/embeddings/rerank/ocr/asr/tts) │ static_func (deterministic functions)
-      │               e.g. Qwen chat model, MinerU parser (wrapped by a Skill), hash/regex/validators
-Service domain        domain logic / transactions / permission filtering / DAO (unchanged)
+```mermaid
+flowchart TB
+    A["Agent orchestration<br/>ai_agent · static_agent · hybrid"] --> S["Skill capability<br/>ai_skill · static_skill · hybrid"]
+    S --> M["Model supply<br/>ai_model · static_func"]
+    S -.-> V["Service domain<br/>logic · transactions · permissions · DAO"]
 ```
 
 - **One-way dependency**: `Agent → Skill → Model (optional) → Service`; Model calls nothing, Skills never orchestrate each other, and Agents never call Agents.
 - **Classify before coding**: model or deterministic function → Model; a single reusable execution unit → Skill; multi-step orchestration or conversational context → Agent; plain CRUD / display → Controller + Service.
 
-Authoritative contracts live in [04-AI能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md), and the conversational execution protocol in [05-对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md) (both Chinese).
+> Authoritative contracts: [04-AI能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md) ｜ execution protocol: [05-对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md) (both Chinese)
 
 <a id="capabilities"></a>
 
@@ -115,9 +119,17 @@ Authoritative contracts live in [04-AI能力平台架构设计](doc/02-设计文
 
 > This table is an overview only. The authoritative description of the three-layer contract, execution protocol and capability boundaries lives in [04-AI能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md) and [05-对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md); the requirement ledger is [需求功能登记册](doc/02-设计文档/00-需求功能登记册.md) (all Chinese).
 
+<p align="right"><sub><a href="#toc">Back to contents</a></sub></p>
+
 <a id="quickstart"></a>
 
 ## Quick start
+
+| Component | Stack | Local entry |
+| :--- | :--- | :--- |
+| Backend | Python 3.13 · FastAPI · SQLAlchemy 2.0 (async) | http://127.0.0.1:6666/docs |
+| Web | Vue3 · TypeScript · Vite · Element Plus | http://localhost:8888 |
+| Client | Flutter (adaptive mobile / desktop) | App → Settings → Server connection |
 
 ```bash
 # Backend (port 6666; requires PostgreSQL / Redis / Milvus)
@@ -132,7 +144,7 @@ cd code/frontend/vue3
 pnpm i
 pnpm run dev                 # http://localhost:8888
 
-# Cross-platform client (same phone-sized UI on mobile and desktop; desktop window is a phone shell)
+# Cross-platform client (adaptive mobile / desktop; desktop defaults to 1280x800)
 cd code/frontend/flutter
 flutter pub get
 flutter run -d linux         # desktop; use -d <device-id> from `flutter devices` for a real phone
@@ -151,55 +163,43 @@ Default administrator: `admin / admin123` (seeded from the `config.yaml` admin s
 
 > Document layering and anti-duplication rules are governed by [doc/README.md](doc/README.md) (single source of truth; Chinese). This section is a task-oriented shortcut.
 
-### Design (think first, then code)
+### Design
 
-| Topic | Entry |
+| Entry |  |
 | :--- | :--- |
-| Requirement ledger and approval gate | [需求功能登记册](doc/02-设计文档/00-需求功能登记册.md) |
-| Roles, scenarios and feature boundaries | [需求分析](doc/02-设计文档/01-需求分析.md) |
-| Module split and data flow | [总体架构与功能设计](doc/02-设计文档/02-总体架构与功能设计.md) |
-| Permission model (role / domain / data scope) | [权限设计](doc/02-设计文档/03-权限设计.md) |
-| AI three-layer contract (Model / Skill / Agent) | [AI 能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md) |
-| Dialogue execution protocol (five-beat / bounded ReAct) | [对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md) |
-| Agent scenarios and acceptance gate | [AI 智能体场景设计](doc/02-设计文档/06-AI智能体场景设计.md) |
-| Requirement card format | [需求卡模板](doc/02-设计文档/99-需求卡模板.md) |
+| [需求功能登记册](doc/02-设计文档/00-需求功能登记册.md) (ledger & approval gate) | [需求分析](doc/02-设计文档/01-需求分析.md) (roles / scenarios / boundaries) |
+| [总体架构与功能设计](doc/02-设计文档/02-总体架构与功能设计.md) (modules & data flow) | [权限设计](doc/02-设计文档/03-权限设计.md) (role / domain / data scope) |
+| [AI 能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md) (three-layer contract) | [对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md) (five-beat / bounded ReAct) |
+| [AI 智能体场景设计](doc/02-设计文档/06-AI智能体场景设计.md) (scenarios & acceptance gate) | [需求卡模板](doc/02-设计文档/99-需求卡模板.md) (requirement card) |
 
-### Develop (implement per component)
+### Develop
 
-| Scope | Entry |
+| Entry |  |
 | :--- | :--- |
-| Feature workflow (docs-first → integration → delivery) | [开发流程](doc/03-规范/开发流程.md) |
-| General code conventions | [代码规范](doc/03-规范/代码规范.md) |
-| Requirement states and exemptions | [需求与功能管理](doc/03-规范/需求与功能管理.md) |
-| Backend layering, dirs, config, migrations, permissions, AI | [后端开发指南](code/backend/server_py/doc/dev/01-开发指南.md) · [目录结构](code/backend/server_py/doc/dev/02-目录结构.md) · [数据库迁移](code/backend/server_py/doc/dev/04-数据库迁移.md) |
-| Web auto-routing, HTTP, theme, menu permissions | [前端开发指南](code/frontend/vue3/doc/dev/01-开发指南.md) · [权限与菜单](code/frontend/vue3/doc/dev/05-权限与菜单.md) |
-| Flutter four-layer architecture and packaging | [客户端开发指南](code/frontend/flutter/doc/dev/01-开发指南.md) |
-| AI-IDE-ready development skills | [开发 Skill 入口](doc/05-开发skill/README.md) |
+| [开发流程](doc/03-规范/开发流程.md) (docs-first → delivery) | [代码规范](doc/03-规范/代码规范.md) (conventions) |
+| [需求与功能管理](doc/03-规范/需求与功能管理.md) (states & exemptions) | [后端开发指南](code/backend/server_py/doc/dev/01-开发指南.md) (layering / config / permissions / AI) ([目录结构](code/backend/server_py/doc/dev/02-目录结构.md) · [数据库迁移](code/backend/server_py/doc/dev/04-数据库迁移.md)) |
+| [前端开发指南](code/frontend/vue3/doc/dev/01-开发指南.md) (routing / HTTP / theme) ([权限与菜单](code/frontend/vue3/doc/dev/05-权限与菜单.md)) | [客户端开发指南](code/frontend/flutter/doc/dev/01-开发指南.md) (four-layer architecture & packaging) |
+| [开发 Skill 入口](doc/05-开发skill/README.md) (AI-IDE-ready skills) | |
 
-### Optimize (performance, UX and maintainability)
+### Optimize
 
-| Topic | Entry |
+| Entry |  |
 | :--- | :--- |
-| Backend memory and startup performance | [内存优化指南](code/backend/server_py/doc/dev/08-内存与性能.md) |
-| Visual theme and light/dark modes | [视觉主题规范](code/frontend/vue3/doc/dev/02-视觉主题规范.md) |
-| Styling boundaries | [样式写入规范](code/frontend/vue3/doc/dev/03-样式写入规范.md) |
-| Responsive layout across screens | [响应式规范](code/frontend/vue3/doc/dev/04-响应式规范.md) |
-| Client conventions and layering constraints | [客户端代码规范](code/frontend/flutter/doc/dev/02-代码规范.md) |
-| Task and scheduling stability | [任务与调度运维](deveops/运维手册/任务与调度运维.md) |
-| Database capacity, backup and restore | [数据库运维](deveops/运维手册/数据库运维.md) |
+| [内存优化指南](code/backend/server_py/doc/dev/08-内存与性能.md) (memory & startup) | [视觉主题规范](code/frontend/vue3/doc/dev/02-视觉主题规范.md) (light/dark) |
+| [样式写入规范](code/frontend/vue3/doc/dev/03-样式写入规范.md) (styling boundaries) | [响应式规范](code/frontend/vue3/doc/dev/04-响应式规范.md) (responsive layout) |
+| [客户端代码规范](code/frontend/flutter/doc/dev/02-代码规范.md) (layering constraints) | [任务与调度运维](deveops/运维手册/任务与调度运维.md) (scheduling stability) |
+| [数据库运维](deveops/运维手册/数据库运维.md) (capacity / backup / restore) | |
 
-### Deploy (local → production)
+### Deploy
 
-| Stage | Entry |
+| Entry |  |
 | :--- | :--- |
-| Deployment overview and four suites | [deveops](deveops/README.md) |
-| Server environment preparation | [环境准备](deveops/部署指南/环境准备.md) |
-| Docker orchestration | [Docker 部署](deveops/部署指南/Docker部署.md) |
-| Images and artifact build | [打包构建](deveops/部署指南/打包构建.md) |
-| Layered config, DB creation, first-start init | [配置与数据库初始化](deveops/运维手册/配置与数据库初始化.md) |
-| Upgrade A → B, data compatibility and rollback | [版本升级与数据库迁移](deveops/运维手册/版本升级与数据库迁移.md) |
-| Daily release flow | [发布流程](deveops/运维手册/发布流程.md) |
-| Client APK / desktop packaging | [客户端打包脚本](deveops/运维脚本/4-客户端/) |
+| [deveops](deveops/README.md) (overview & four suites) | [环境准备](deveops/部署指南/环境准备.md) (server setup) |
+| [Docker 部署](deveops/部署指南/Docker部署.md) (orchestration) | [打包构建](deveops/部署指南/打包构建.md) (images & artifacts) |
+| [配置与数据库初始化](deveops/运维手册/配置与数据库初始化.md) (config layers / DB / first start) | [版本升级与数据库迁移](deveops/运维手册/版本升级与数据库迁移.md) (A → B / rollback) |
+| [发布流程](deveops/运维手册/发布流程.md) (release) | [客户端打包脚本](deveops/运维脚本/4-客户端/) (APK / desktop) |
+
+<p align="right"><sub><a href="#toc">Back to contents</a></sub></p>
 
 <a id="ai"></a>
 
@@ -218,10 +218,14 @@ This repository treats "AI-readable and AI-executable" as a first-class requirem
 
 **Workflow**: requirement → docs-first (ledger + requirement card + design/contract) → human approval → three-layer classification then code → code/doc sync on delivery. Every entry file points to [README_AI.md](README_AI.md) and never redefines the rules.
 
-1. **Docs-first gate**: new requirements update `doc/` first; feature code is allowed only after the status is "approved". Bug fixes, docs, pure refactors and dependency upgrades are exempt but must leave a trace.
-2. **Three-layer classification**: every feature goes through the [04 §2.6 decision tree](doc/02-设计文档/04-AI能力平台架构设计.md), and the result is written into the requirement card.
-3. **Code/doc sync**: key code entry points carry `@doc-sync` markers, and [doc/doc-manifest.yaml](doc/doc-manifest.yaml) maintains doc-to-code mappings.
-4. **Dev skills**: [doc/05-开发skill/](doc/05-开发skill/README.md) provides plain Markdown prompt skills, draggable into any AI IDE or auto-discovered.
+| Mechanism | How it works |
+| :--- | :--- |
+| **Docs-first gate** | New requirements update `doc/` first; feature code is allowed only after the status is "approved". Bug fixes, docs, pure refactors and dependency upgrades are exempt but must leave a trace |
+| **Three-layer classification** | Every feature goes through the [04 §2.6 decision tree](doc/02-设计文档/04-AI能力平台架构设计.md), and the result is written into the requirement card |
+| **Code/doc sync** | Key code entry points carry `@doc-sync` markers, and [doc/doc-manifest.yaml](doc/doc-manifest.yaml) maintains doc-to-code mappings |
+| **Dev skills** | [doc/05-开发skill/](doc/05-开发skill/README.md) provides plain Markdown prompt skills, draggable into any AI IDE or auto-discovered |
+
+<p align="right"><sub><a href="#toc">Back to contents</a></sub></p>
 
 <a id="structure"></a>
 
@@ -231,7 +235,7 @@ This repository treats "AI-readable and AI-executable" as a first-class requirem
 codebiu_base/
 ├── code/backend/server_py/   # Backend: Python 3.13 + FastAPI + SQLAlchemy 2.0 (async) + PostgreSQL
 ├── code/frontend/vue3/       # Web frontend: Vue3 + TypeScript + Vite + Element Plus + UnoCSS + Pinia
-├── code/frontend/flutter/    # Cross-platform client: Flutter (Android/iOS/Linux/Windows/macOS, phone-sized UI)
+├── code/frontend/flutter/    # Cross-platform client: Flutter (Android/iOS/Linux/Windows/macOS, adaptive mobile/desktop UI)
 ├── doc/                      # Project docs: getting started / design / conventions / test reports / dev skills
 │   ├── 02-设计文档/04-AI能力平台架构设计.md   # single source of truth for the three-layer contract
 │   ├── 02-设计文档/05-对话智能体与执行协议设计.md
@@ -245,15 +249,19 @@ codebiu_base/
 └── .github / .cursor / .trae # Copilot / Cursor / Trae rule entries
 ```
 
+<p align="right"><sub><a href="#toc">Back to contents</a></sub></p>
+
 <a id="versioning"></a>
 
 ## Versioning and branches
 
-Version number rules, branching strategy and rollback flow are defined in [版本管理](doc/03-规范/版本管理.md) (Chinese).
+Version number rules, branching strategy and rollback flow are defined in [版本管理](doc/03-规范/版本管理.md) (Chinese). Branches: develop on `dev`, merge into `main` after PR review.
 
-- Current package versions: backend `0.1.1` (`pyproject.toml`), web frontend `1.3.0` (`package.json`), client `0.1.0+2` (`pubspec.yaml`)
-- Per-component change logs: [backend](code/backend/server_py/doc/tag_doc/version_info.md) · [web frontend](code/frontend/vue3/doc/tag_doc/version_info.md) · [client](code/frontend/flutter/doc/tag_doc/version_info.md)
-- Branches: develop on `dev`, merge into `main` after PR review
+| Component | Current version | Change log |
+| :--- | :--- | :--- |
+| Backend | `0.1.1` (`pyproject.toml`) | [backend version info](code/backend/server_py/doc/tag_doc/version_info.md) |
+| Web frontend | `1.3.0` (`package.json`) | [web version info](code/frontend/vue3/doc/tag_doc/version_info.md) |
+| Client | `0.1.0+2` (`pubspec.yaml`) | [client version info](code/frontend/flutter/doc/tag_doc/version_info.md) |
 
 <a id="community"></a>
 
@@ -271,5 +279,5 @@ Version number rules, branching strategy and rollback flow are defined in [版�
 ---
 
 <p align="center">
-  <sub><a href="README.md">简体中文</a></sub>
+  <sub><a href="#toc">Back to contents</a></sub> ｜ <sub><a href="README.md">简体中文</a></sub>
 </p>
