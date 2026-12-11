@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="doc/images/readme-banner.svg" alt="codebiu_base — Model / Skill / Agent" width="100%" />
+  <img src="doc/07-视觉素材/readme-banner.svg" alt="codebiu_base — Entry / Runtime / Capability / Supply / Data" width="100%" />
 </p>
 
 <h1 align="center">codebiu_base</h1>
 
 <p align="center">
   An <strong>AI capability platform baseline</strong> built around<br/>
-  <strong>Model / Skill / Agent</strong> as three first-class citizens
+  <strong>Entry / Runtime / Capability / Supply / Data</strong> as five layers
 </p>
 
 <p align="center">
@@ -27,8 +27,8 @@
   <img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-6b8e7a" />
 </p>
 
-> **Copy this repository, then extend by "classify into the three layers first, write business code second" — without polluting the shared base.**
-> The reusable foundation stays: registration and login, RBAC, files, dictionaries, dynamic configuration, RAG and task queue. Every new requirement is classified as Model, Skill, Agent or plain business before deciding where it lands.
+> **Copy this repository, then extend by "classify into a layer first, write business code second" — without polluting the shared base.**
+> The reusable foundation stays: registration and login, RBAC, files, dictionaries, dynamic configuration, RAG and task queue. Every new requirement is classified first — entry channel (Controller / Agent / queue), capability (Service / Skill), supply (Model) or plain business — before deciding where it lands.
 
 <a id="toc"></a>
 
@@ -38,7 +38,7 @@
 | :--- | :--- |
 | [Screenshots](#preview) | [Quick start](#quickstart) |
 | [Highlights](#highlights) | [Documentation: design · develop · optimize · deploy](#docs) |
-| [Architectural spine: Model / Skill / Agent](#architecture) | [AI-native collaboration (works out of the box)](#ai) |
+| [Architectural spine: Entry / Runtime / Capability / Supply / Data](#architecture) | [AI-native collaboration (works out of the box)](#ai) |
 | [Core capabilities](#capabilities) | [Repository layout](#structure) |
 | [Versioning and branches](#versioning) | [Community and contributing](#community) |
 
@@ -49,9 +49,9 @@
 **Web app (Vue3)** — home (light / dark) and AI assistant Q&A
 
 <p align="center">
-  <img src="doc/images/screenshots/web-home.png" width="32%" alt="Web home (light)" />
-  <img src="doc/images/screenshots/web-home-dark.png" width="32%" alt="Web home (dark)" />
-  <img src="doc/images/screenshots/web-chat.png" width="32%" alt="Web AI assistant Q&A" />
+  <img src="doc/07-视觉素材/screenshots/web-home.png" width="32%" alt="Web home (light)" />
+  <img src="doc/07-视觉素材/screenshots/web-home-dark.png" width="32%" alt="Web home (dark)" />
+  <img src="doc/07-视觉素材/screenshots/web-chat.png" width="32%" alt="Web AI assistant Q&A" />
 </p>
 
 **Cross-platform client (Flutter)** — same codebase on mobile and PC desktop, both with light / dark themes
@@ -62,12 +62,12 @@
     <th width="76%">PC desktop</th>
   </tr>
   <tr align="center" valign="middle">
-    <td><img src="doc/images/screenshots/app-chat.png" width="170" alt="Mobile · light" /></td>
-    <td><img src="doc/images/screenshots/app-chat-desktop.png" width="620" alt="PC desktop · light" /></td>
+    <td><img src="doc/07-视觉素材/screenshots/app-chat.png" width="170" alt="Mobile · light" /></td>
+    <td><img src="doc/07-视觉素材/screenshots/app-chat-desktop.png" width="620" alt="PC desktop · light" /></td>
   </tr>
   <tr align="center" valign="middle">
-    <td><img src="doc/images/screenshots/app-chat-dark.png" width="170" alt="Mobile · dark" /></td>
-    <td><img src="doc/images/screenshots/app-chat-desktop-dark.png" width="620" alt="PC desktop · dark" /></td>
+    <td><img src="doc/07-视觉素材/screenshots/app-chat-dark.png" width="170" alt="Mobile · dark" /></td>
+    <td><img src="doc/07-视觉素材/screenshots/app-chat-desktop-dark.png" width="620" alt="PC desktop · dark" /></td>
   </tr>
 </table>
 
@@ -79,28 +79,30 @@ The client shares the backend AG-UI streaming protocol (retrieval status, reason
 
 | Highlight | In one line |
 | :--- | :--- |
-| **Three first-class citizens** | Model supply, Skill capability and Agent orchestration increase in abstraction, each with `ai / static / hybrid` forms governed equally |
+| **Four layers** | Controller / Agent / queue only expose; Service / Skill is the single implementation; Model supplies and DAO is sealed, with `ai / static / hybrid` forms governed equally |
 | **Runs without models** | With zero model configuration, `static_func / static_skill / rule Agent` chains still work end to end |
-| **Three entry points, one runtime** | Web Controller, Agent Tool Adapter and Celery Task Executor converge on `SkillRuntime.invoke()` — each capability has exactly one implementation |
-| **Docs-first, AI-executable** | Requirement intake, three-layer classification, code reclamation, sync audit and delivery acceptance are packaged as AI-IDE skills |
+| **Three channels, one runtime** | Controller API, Agent and task queue converge on `SkillRuntime.invoke()` — each capability has exactly one implementation |
+| **Docs-first, AI-executable** | Requirement intake, layer classification, code reclamation, sync audit and delivery acceptance are packaged as AI-IDE skills |
 | **Multi-end consistency** | Web, Flutter client and backend share module names, layering, permission codes and API contracts |
 | **Production-ready base** | JWT dual tokens, Casbin domain RBAC, Alembic migrations, Docker orchestration, offline deployment and cross-version upgrades |
 
 <a id="architecture"></a>
 
-## Architectural spine: Model / Skill / Agent
+## Architectural spine: Entry / Runtime / Capability / Supply / Data
 
-The platform recognizes exactly three first-class citizens, with increasing abstraction and capability; each layer has **ai / static / hybrid** forms, and rule-based and AI capabilities are fully equal in contract, queueing and governance.
+The platform is organized into five layers with dependencies pointing downwards only. Controller APIs, Agents and task queues are three **parallel exposure channels**; dynamic Agents' thinking process lives in the **runtime layer** (`fast / thinking / expert`, switchable); Service and Skill are the **only places that implement a single capability**, composable within the same layer; Model only supplies capabilities, and data access is sealed inside the capability layer.
 
 ```mermaid
 flowchart TB
-    A["Agent orchestration<br/>ai_agent · static_agent · hybrid"] --> S["Skill capability<br/>ai_skill · static_skill · hybrid"]
-    S --> M["Model supply<br/>ai_model · static_func"]
-    S -.-> V["Service domain<br/>logic · transactions · permissions · DAO"]
+    E["Entry layer<br/>Controller API · Agent · task queue"] --> C["Capability layer<br/>Service · Skill"]
+    C --> M["Supply layer<br/>ai_model · static_func"]
+    C --> D["Data layer<br/>DAO · database · vector store · object storage"]
 ```
 
-- **One-way dependency**: `Agent → Skill → Model (optional) → Service`; Model calls nothing, Skills never orchestrate each other, and Agents never call Agents.
-- **Classify before coding**: model or deterministic function → Model; a single reusable execution unit → Skill; multi-step orchestration or conversational context → Agent; plain CRUD / display → Controller + Service.
+- **One-way dependency**: `Entry → Capability → Supply/Data`; Controller / Agent / queue never hold domain logic, and Agents never call Agents.
+- **One implementation, many exposures**: the three channels reach the same Service/Skill implementation and the same observability (`skill_invocation`).
+- **Composition is not orchestration**: Skills may explicitly compose (`composes`, acyclic, depth ≤ 3); multi-step, conditional, parallel and cross-step state belong to Agent orchestration.
+- **Classify before coding**: model or deterministic function → Supply; a single reusable capability → Capability (Skill), plain domain logic → Capability (Service); multi-step orchestration → Entry (Agent); plain CRUD → Controller + Service.
 
 > Authoritative contracts: [04-AI能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md) ｜ execution protocol: [05-对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md) (both Chinese)
 
@@ -110,14 +112,14 @@ flowchart TB
 
 | Layer / area | Capability |
 | :--- | :--- |
-| **Model supply** | Dynamic model configuration isolated by user / department with `public` / `dept` / `user` scopes, online-only LLM chat / embeddings / rerank / OCR / ASR / TTS, `static_func` registry for deterministic functions (hashing, format detection, regex extraction, validators) |
-| **Skill capability** | Skill Manifest contract (input/output schema, idempotency keys, execution mode, capability declarations), SkillRuntime, built-in / custom / community SKILL.md packs / MCP adapters, `doc_parse`, `doc_chunk_index`, `sys.container_*`, prompt and script sandboxes |
-| **Agent orchestration** | `ai_agent` bounded ReAct, `static_agent` fixed workflow, `hybrid`, built-in chat Agents (`builtin_fast` / `builtin_thinking`) with execution modes (fast / thinking / deep), five-beat protocol and acceptance gate, `kb_ingest_agent`, `ops_agent` |
-| **Execution & observability** | Three entry points, two queues split by priority (`q_interactive` for interactive / `task_queue` default), `skill_invocation`, `agent_job_run`, `agent_plan_item` / `agent_plan_event` |
+| **Supply layer** | Dynamic model configuration isolated by user / department with `public` / `dept` / `user` scopes, online-only LLM chat / embeddings / rerank / OCR / ASR / TTS, `static_func` registry for deterministic functions (hashing, format detection, regex extraction, validators) |
+| **Capability layer (Service / Skill)** | Domain Services (transactions / permission filtering / DAO sealing) plus Skill Manifest contract (input/output schema, idempotency keys, execution mode, capability declarations, `composes`), SkillRuntime, built-in / custom / community SKILL.md packs / MCP adapters, `doc_parse`, `doc_chunk_index`, `sys.container_*`, prompt and script sandboxes |
+| **Entry layer (Controller / Agent / queue)** | Controller API and debug console, `ai_agent` bounded ReAct, `static_agent` fixed workflow, `hybrid`, built-in chat Agents (`builtin_fast` / `builtin_thinking`) with execution modes (fast / thinking / deep), five-beat protocol and acceptance gate, `kb_ingest_agent`, `ops_agent`, Celery task queue as the third channel |
+| **Execution & observability** | Three exposure channels, two queues split by priority (`q_interactive` for interactive / `task_queue` default), `skill_invocation` (with composition chain), `agent_job_run`, `agent_plan_item` / `agent_plan_event` |
 | **Shared base** | Registration / login (optional email verification), JWT dual tokens, Casbin domain RBAC, project-level data permissions, virtual file tree / instant upload / presigned URLs, dictionaries, dynamic configuration center, notification center, operation audit, health checks, Celery task queue |
 | **Engineering** | uv / pnpm, Docker dev & deploy, PostgreSQL / Redis / Milvus production stack, three-layer configuration (baseline yaml / overlay / `CODEBIU_*` env vars), Alembic migrations, two web theme templates (toB / toC) |
 
-> This table is an overview only. The authoritative description of the three-layer contract, execution protocol and capability boundaries lives in [04-AI能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md) and [05-对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md); the requirement ledger is [需求功能登记册](doc/02-设计文档/00-需求功能登记册.md) (all Chinese).
+> This table is an overview only. The authoritative description of the five-layer architecture, runtime contract, capability contract, execution protocol and boundaries lives in [04-AI能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md) and [05-对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md); the requirement ledger is [需求功能登记册](doc/02-设计文档/00-需求功能登记册.md) (all Chinese).
 
 <p align="right"><sub><a href="#toc">Back to contents</a></sub></p>
 
@@ -169,7 +171,7 @@ Default administrator: `admin / admin123` (seeded from the `config.yaml` admin s
 | :--- | :--- |
 | [需求功能登记册](doc/02-设计文档/00-需求功能登记册.md) (ledger & approval gate) | [需求分析](doc/02-设计文档/01-需求分析.md) (roles / scenarios / boundaries) |
 | [总体架构与功能设计](doc/02-设计文档/02-总体架构与功能设计.md) (modules & data flow) | [权限设计](doc/02-设计文档/03-权限设计.md) (role / domain / data scope) |
-| [AI 能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md) (three-layer contract) | [对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md) (five-beat / bounded ReAct) |
+| [AI 能力平台架构设计](doc/02-设计文档/04-AI能力平台架构设计.md) (five-layer architecture & contract) | [对话智能体与执行协议设计](doc/02-设计文档/05-对话智能体与执行协议设计.md) (runtime / five-beat / bounded ReAct) |
 | [AI 智能体场景设计](doc/02-设计文档/06-AI智能体场景设计.md) (scenarios & acceptance gate) | [需求卡模板](doc/02-设计文档/99-需求卡模板.md) (requirement card) |
 
 ### Develop
@@ -216,12 +218,12 @@ This repository treats "AI-readable and AI-executable" as a first-class requirem
 | Trae | [.trae/rules/project_rules.md](.trae/rules/project_rules.md) |
 | Full rules for all AI | [README_AI.md](README_AI.md) (single source of truth) |
 
-**Workflow**: requirement → docs-first (ledger + requirement card + design/contract) → human approval → three-layer classification then code → code/doc sync on delivery. Every entry file points to [README_AI.md](README_AI.md) and never redefines the rules.
+**Workflow**: requirement → docs-first (ledger + requirement card + design/contract) → human approval → layer classification then code → code/doc sync on delivery. Every entry file points to [README_AI.md](README_AI.md) and never redefines the rules.
 
 | Mechanism | How it works |
 | :--- | :--- |
 | **Docs-first gate** | New requirements update `doc/` first; feature code is allowed only after the status is "approved". Bug fixes, docs, pure refactors and dependency upgrades are exempt but must leave a trace |
-| **Three-layer classification** | Every feature goes through the [04 §2.6 decision tree](doc/02-设计文档/04-AI能力平台架构设计.md), and the result is written into the requirement card |
+| **Layer classification** | Every feature goes through the [04 §2.8 decision tree](doc/02-设计文档/04-AI能力平台架构设计.md), and the result is written into the requirement card |
 | **Code/doc sync** | Key code entry points carry `@doc-sync` markers, and [doc/doc-manifest.yaml](doc/doc-manifest.yaml) maintains doc-to-code mappings |
 | **Dev skills** | [doc/05-开发skill/](doc/05-开发skill/README.md) provides plain Markdown prompt skills, draggable into any AI IDE or auto-discovered |
 
@@ -237,9 +239,10 @@ codebiu_base/
 ├── code/frontend/vue3/       # Web frontend: Vue3 + TypeScript + Vite + Element Plus + UnoCSS + Pinia
 ├── code/frontend/flutter/    # Cross-platform client: Flutter (Android/iOS/Linux/Windows/macOS, adaptive mobile/desktop UI)
 ├── doc/                      # Project docs: getting started / design / conventions / test reports / dev skills
-│   ├── 02-设计文档/04-AI能力平台架构设计.md   # single source of truth for the three-layer contract
+│   ├── 02-设计文档/04-AI能力平台架构设计.md   # single source of truth for the five-layer architecture and contract
 │   ├── 02-设计文档/05-对话智能体与执行协议设计.md
 │   ├── 05-开发skill/         # plain Markdown prompt skills (drag into an AI IDE or let the AI discover them)
+│   ├── 07-视觉素材/          # banner, UI screenshots and QR assets for the README
 │   └── doc-manifest.yaml     # machine-readable doc inventory and code mappings
 ├── deveops/                  # DevOps: environment, Docker, build & release, init, upgrade, backup, app packaging
 ├── README.md                 # Project overview (Simplified Chinese)
@@ -267,8 +270,8 @@ Version number rules, branching strategy and rollback flow are defined in [版�
 
 ## Community and contributing
 
-<!-- WeChat group QR code: save the image as doc/images/screenshots/wechat-qr.png,
-     then replace the placeholder below with <img src="doc/images/screenshots/wechat-qr.png" width="160" alt="WeChat group QR code" /> -->
+<!-- WeChat group QR code: save the image as doc/07-视觉素材/screenshots/wechat-qr.png,
+     then replace the placeholder below with <img src="doc/07-视觉素材/screenshots/wechat-qr.png" width="160" alt="WeChat group QR code" /> -->
 
 | WeChat group | Feedback |
 | :---: | :---: |

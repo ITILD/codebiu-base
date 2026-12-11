@@ -90,6 +90,11 @@ class ChatRequest(BaseModel):
             "兼容字段: 未选智能体时的对话模式; 选择内置智能体时由 agent_id 决定, 忽略此值"
         ),
     )
+    # 运行时(04 §2.3): 动态 Agent 可切换思维流程; 空=用智能体默认运行时/意图自动
+    runtime: str | None = Field(
+        default=None,
+        description="运行时: fast / thinking / expert(空=智能体默认或意图自动)",
+    )
     # 知识库范围(前端三态): auto=自动匹配有权限的知识库(未勾选时后端自动解析) /
     # manual=仅用 project_ids(可为空=本轮不检索) / off=禁用知识库;
     # None=兼容旧客户端(空 project_ids 视为本轮不检索)

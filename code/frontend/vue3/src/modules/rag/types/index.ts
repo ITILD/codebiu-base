@@ -244,7 +244,9 @@ interface RagChatRequest {
   /** 知识库范围: auto=自动匹配有权限的知识库 / manual=仅用 project_ids / off=禁用 */
   kb_mode?: 'auto' | 'manual' | 'off';
   /** 兼容字段: 未选智能体时的对话模式(选择内置智能体时由 agent_id 决定) */
-  mode?: 'auto' | 'fast' | 'thinking';
+  mode?: 'auto' | 'fast' | 'thinking'
+  /** 运行时: 动态 Agent 可切换的思维流程(空=智能体默认/意图自动, 04 §2.3) */
+  runtime?: 'fast' | 'thinking' | 'expert';
   rerank_limit?: number;
   /** 联网搜索: 不传=跟随通用配置全局开关; true/false 请求级覆盖 */
   enable_websearch?: boolean;

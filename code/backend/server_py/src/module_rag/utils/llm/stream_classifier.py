@@ -148,6 +148,7 @@ class StreamEventClassifier:
                 data={
                     "requested_mode": output.get("requested_mode"),
                     "exec_mode": output.get("exec_mode"),
+                    "runtime": output.get("runtime"),
                     "reason": reason,
                 },
             )

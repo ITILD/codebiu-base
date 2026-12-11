@@ -7,23 +7,26 @@
 ## 0. 启动协议（AI 每次开工前执行）
 
 1. **读入口**：本文件 → [doc/README.md](doc/README.md) → 对应端 `README_AI.md`。
-2. **定主题**：本项目的架构主轴是 **Model / Skill / Agent 三层一等公民**；新功能先归类，再决定落地位置。
+2. **定主题**：本项目的架构主轴是 **暴露 / 运行时 / 能力 / 供给 / 数据 五层**；新功能先分层归类，再决定落地位置。
 3. **查门禁**：需求是否已在 [需求功能登记册](doc/02-设计文档/00-需求功能登记册.md) 为「已批准」；未批准不得写功能代码（豁免类除外）。
 4. **文档先行**：新需求必须先改 `doc/`（登记册 + 需求卡 + 设计/契约），再动代码。
 5. **完成后同步**：代码、登记册、需求卡、设计文档、`doc/doc-manifest.yaml` 一起更新；外部/手工代码按 §5.3 回收。
 
 ## 1. 项目定位：AI 能力平台基线
 
-**基线项目 = 以 AI 能力平台为核心的公共底座**，不是「带 AI 功能的业务系统」。平台只认三种一等公民：
+**基线项目 = 以 AI 能力平台为核心的公共底座**，不是「带 AI 功能的业务系统」。平台按五层组织：
 
 | 层 | 放什么 | 形态 | 示例 |
 | :--- | :--- | :--- | :--- |
-| **Model** | 能力供给，不含业务逻辑 | `ai_model` / `static_func` | Qwen 主模型、bge embeddings、哈希/正则/校验器 |
-| **Skill** | 单一工作技能，最小可复用执行单元 | `ai_skill` / `static_skill` / `hybrid` | `doc_parse`、`doc_chunk_index`、`sys.container_*` |
-| **Agent** | 编排单元，完成一整套任务 | `ai_agent` / `static_agent` / `hybrid` | `builtin_thinking`、`kb_ingest_agent`、`ops_agent` |
+| **暴露层** | 功能暴露途径，不拥有业务实现 | Controller API / Agent / 任务队列 | `/rag/project-documents/{id}/ingest`、`builtin_thinking`、Celery `q_interactive` |
+| **运行时层** | 动态 Agent 的思维流程与执行逻辑内核 | `fast` / `thinking` / `expert`（可被任意动态 Agent 切换） | `module_agent/runtimes/`、`ChatModeConfig` 预算、专家自检补证 |
+| **能力层** | 唯一实现单一功能的地方，同层可组合 | `Service` / `Skill`（`ai_skill` / `static_skill` / `hybrid`） | `doc_parse`、`doc_chunk_index`、`sys.container_*`、领域 Service |
+| **供给层** | 能力供给，不含业务逻辑 | `ai_model` / `static_func` | Qwen 主模型、bge embeddings、哈希/正则/校验器 |
+| **数据层** | 只被能力层访问 | DAO / DB / 向量库 / 对象存储 | `module_xxx/dao/`、PostgreSQL、Milvus、S3 |
 
-- 依赖单向：`Agent → Skill → Model(可选) → Service`；Model 不调用任何东西，Skill 不互相编排，Agent 不调用 Agent。
-- 三条入口一个运行时：Web Controller / Agent Tool Adapter / Celery Task Executor 全部汇合到 `SkillRuntime.invoke()`。
+- 依赖只下行：`暴露层 → 运行时层（仅动态 Agent）→ 能力层 → 供给层 / 数据层`；Controller / Agent / 队列不写领域逻辑，Agent 不调用 Agent。
+- 能力层内部可组合：`Skill → Skill`、`Skill → Service`、`Service → Service`；Skill 组合须在 Manifest 声明 `composes`，无环、限深 3；多步/条件/并行编排归 Agent。
+- 三个暴露通道一个运行时：Controller / Agent Tool Adapter / Celery Task Executor 全部汇合到 `SkillRuntime.invoke()`。
 - 零模型可运行：`static_*` 能力在无模型配置时必须可运行；不强制使用 AI。
 - 业务场景（`AGENT` / `CADGIS` / `NOVEL` / 其他）通过新增模块扩展，不污染公共底座。
 
@@ -33,9 +36,9 @@
 
 | 层 | 文档 | 内容 |
 | :--- | :--- | :--- |
-| 全局 | 本文件 | AI 启动协议、文档先行门禁、三层归类、代码-文档同步、密钥、依赖、交付自检 |
+| 全局 | 本文件 | AI 启动协议、文档先行门禁、分层归类、代码-文档同步、密钥、依赖、交付自检 |
 | 文档治理 | [doc/README.md](doc/README.md) | 文档分层唯一归属、跨层主题矩阵、防冗余规则、维护门禁（唯一事实来源） |
-| 开发 Skill | [doc/05-开发skill/](doc/05-开发skill/README.md) | 纯 Markdown prompt skill：需求登记、三层归类、代码回收、同步巡检、模块骨架、交付验收 |
+| 开发 Skill | [doc/05-开发skill/](doc/05-开发skill/README.md) | 纯 Markdown prompt skill：需求登记、分层归类、代码回收、同步巡检、模块骨架、交付验收 |
 | 后端 | [server_py/README_AI.md](code/backend/server_py/README_AI.md) | Python 3.13、七类目录、分层职责、跨模块 service、配置/迁移、权限接入 |
 | 前端 | [vue3/README_AI.md](code/frontend/vue3/README_AI.md) | 垂直模块、自动路由、HTTP 复用、列表/对话框、样式/响应式、菜单权限 |
 | 客户端 | [flutter/README_AI.md](code/frontend/flutter/README_AI.md) | 四层单向依赖、provider 状态、SSE 流式、主题与多端壳 |
@@ -65,7 +68,7 @@
 用户提需求
   → ① 文档先行：登记册加行 + 需求卡 + 设计/契约更新（草案）
   → ② 人批准（唯一必做动作）
-  → ③ 代码开发（先归类三层，再按手册实现）
+  → ③ 代码开发（先分层归类，再按手册实现）
   → ④ 代码-文档同步 + 交付登记
 ```
 
@@ -73,9 +76,9 @@
 
 | 步骤 | 动作 | 文档落点 |
 | :--- | :--- | :--- |
-| ① 文档先行 | AI 全自动：填需求卡 + 登记册加行 + 更新设计/契约（涉及三层时） | [00-需求功能登记册](doc/02-设计文档/00-需求功能登记册.md) + [99-需求卡模板](doc/02-设计文档/99-需求卡模板.md) + [04](doc/02-设计文档/04-AI能力平台架构设计.md)/[05](doc/02-设计文档/05-对话智能体与执行协议设计.md) |
+| ① 文档先行 | AI 全自动：填需求卡 + 登记册加行 + 更新设计/契约（涉及架构/能力契约时） | [00-需求功能登记册](doc/02-设计文档/00-需求功能登记册.md) + [99-需求卡模板](doc/02-设计文档/99-需求卡模板.md) + [04](doc/02-设计文档/04-AI能力平台架构设计.md)/[05](doc/02-设计文档/05-对话智能体与执行协议设计.md) |
 | ② 批准 | **人一次对话确认**（"同意/可以/批准"即算）→ 置「已批准」 | [需求与功能管理](doc/03-规范/需求与功能管理.md) |
-| ③ 开发 | AI 按手册实现，先过三层判定树，再写代码 | [开发流程](doc/03-规范/开发流程.md) + [代码规范](doc/03-规范/代码规范.md) |
+| ③ 开发 | AI 按手册实现，先过分层判定树，再写代码 | [开发流程](doc/03-规范/开发流程.md) + [代码规范](doc/03-规范/代码规范.md) |
 | ④ 同步交付 | 验收标准逐条勾选 → 同步文档与清单 → 登记册与卡置「已交付」 | 登记册 + 需求卡 + `doc/doc-manifest.yaml` |
 
 AI 默认全自动：文档先行 → 给方案请批准 → 开发 → 同步交付，用户只在第 ② 步说"批准"。
@@ -85,7 +88,7 @@ AI 默认全自动：文档先行 → 给方案请批准 → 开发 → 同步�
 
 1. **需求门禁**：功能必须「已批准」才写代码；无需求卡不得开工（豁免类除外）。
 2. **文档先行**：新需求先改 `doc/`（登记册 + 需求卡 + 设计/契约），再改代码；禁止「先写代码后补文档」。
-3. **三层归类**：新功能先过 [04 §2.6 判定树](doc/02-设计文档/04-AI能力平台架构设计.md)。Model / Skill / Agent / 业务流程 / 普通 CRUD 必须显式归类；归类结果写进需求卡。
+3. **分层归类**：新功能先过 [04 §2.8 判定树](doc/02-设计文档/04-AI能力平台架构设计.md)。暴露通道 / 能力（Service 或 Skill）/ 供给 / 数据必须显式归类；归类结果写进需求卡。
 4. **公共底座保护**：优先新增模块/文件扩展场景；必须改公共底座时在需求卡写明影响面与兼容说明。
 5. **跨端边界**：前后端权限码、接口契约、枚举必须一致；后端权限点 `域:资源:动作` ↔ 前端 `menu.ts`。
 6. **模块化扩展**：后端新增 `module_xxx/`，前端新增 `src/modules/xxx/`；删除模块文件夹应能删除整个功能。
@@ -126,7 +129,7 @@ AI 默认全自动：文档先行 → 给方案请批准 → 开发 → 同步�
 外部传入或手工修改的代码，按以下顺序处理，**不得直接合入后再说**：
 
 1. **盘点**：列出新增/修改/删除的文件，标出所属端与模块。
-2. **归类**：按 [04 §2.6](doc/02-设计文档/04-AI能力平台架构设计.md) 判断是 Model / Skill / Agent / 业务流程 / CRUD。
+2. **归类**：按 [04 §2.8](doc/02-设计文档/04-AI能力平台架构设计.md) 判断是暴露通道 / 能力（Service 或 Skill）/ 供给 / CRUD。
 3. **映射**：在 `doc/doc-manifest.yaml` 找到对应文档；找不到就新增映射，不允许「无主代码」。
 4. **比对**：对照文档检查契约、接口、表结构、权限、配置是否一致；不一致时以「代码事实 + 设计意图」共同修正，不能只改一边。
 5. **回写**：更新设计文档、需求卡、登记册变更记录；涉及展示页时同步中英文。
@@ -149,17 +152,17 @@ AI 默认全自动：文档先行 → 给方案请批准 → 开发 → 同步�
 | Skill | 用途 |
 | :--- | :--- |
 | [01-需求登记与批准](doc/05-开发skill/01-需求登记与批准.md) | 把一句话需求变成登记册行 + 需求卡 + 批准请求 |
-| [02-三层归类与文档先行](doc/05-开发skill/02-三层归类与文档先行.md) | 过判定树，先改设计/契约，再给开发方案 |
+| [02-三层归类与文档先行](doc/05-开发skill/02-三层归类与文档先行.md) | 过分层判定树，先改设计/契约，再给开发方案 |
 | [03-代码导入与文档回收](doc/05-开发skill/03-代码导入与文档回收.md) | 外部/手工代码合入前的映射与回写 |
 | [04-文档代码同步巡检](doc/05-开发skill/04-文档代码同步巡检.md) | 定期检查链接、双语、清单与代码标记 |
-| [05-模块骨架生成](doc/05-开发skill/05-模块骨架生成.md) | 按三层与七类目录生成后端/前端/客户端骨架 |
+| [05-模块骨架生成](doc/05-开发skill/05-模块骨架生成.md) | 按分层与七类目录生成后端/前端/客户端骨架 |
 | [06-交付验收与发版](doc/05-开发skill/06-交付验收与发版.md) | 验收清单、登记册收口、版本记录 |
 
 **使用方式**：把对应 `.md` 拖入 AI IDE 对话框，或在支持目录扫描的 IDE 中直接引用路径；随后在对话框补充本次任务细节即可。后期升级为带脚本的 skill 时，入口与流程保持不变。
 
 ## 7. 关键文件索引（跨端）
 
-- **架构与治理**：`doc/02-设计文档/04-AI能力平台架构设计.md`（三层契约）、`doc/02-设计文档/05-对话智能体与执行协议设计.md`（执行协议）、`doc/README.md`（文档治理）、`doc/doc-manifest.yaml`（机器可读清单）、`doc/05-开发skill/`（开发 Skill）。
+- **架构与治理**：`doc/02-设计文档/04-AI能力平台架构设计.md`（五层架构、运行时层与能力契约）、`doc/02-设计文档/05-对话智能体与执行协议设计.md`（执行协议）、`doc/README.md`（文档治理）、`doc/doc-manifest.yaml`（机器可读清单）、`doc/05-开发skill/`（开发 Skill）。
 - **后端**：`src/app.py`（入口 + router 注册中心）、`src/common/config/lifespan.py`（启动初始化时序）、`alembic/versions/`（迁移脚本）、`config.yaml`（基线配置，入 git 无真实密钥）、`module_agent/`（SkillRuntime / Agent 编排）。
 - **前端**：`vite.config.ts`（自动路由/导入/分包）、`src/app/config/menu.ts`（菜单/权限/首页入口唯一数据源）、`src/common/api/http.ts`（HTTP 封装）。
 - **客户端**：`lib/common/app_core.dart`（组合根）、`lib/modules/ai/`（对话入口）、`lib/common/theme.dart`（主题与手机壳）。
@@ -190,7 +193,7 @@ pnpm run build
 ## 9. 变更自检清单（AI 修改代码后）
 
 - [ ] 功能在登记册为「已批准」状态（豁免类除外）
-- [ ] 已按 [04 §2.6](doc/02-设计文档/04-AI能力平台架构设计.md) 完成三层归类，并写入需求卡
+- [ ] 已按 [04 §2.8](doc/02-设计文档/04-AI能力平台架构设计.md) 完成分层归类，并写入需求卡
 - [ ] 新需求先改了 `doc/`（登记册 / 需求卡 / 设计或契约），再改代码
 - [ ] 后端新模块 → `app.py` 已注册；权限点已声明且前后端一致
 - [ ] 新表/新字段 → Alembic 迁移脚本已生成并审查；动态配置 schema 已声明
@@ -208,7 +211,7 @@ pnpm run build
 
 | 层 | 入口 |
 | :--- | :--- |
-| 项目级 | [doc/README.md](doc/README.md)（总索引 / 需求台账 / 架构 / AI 三层 / 权限 / 规范 / 测试报告） |
+| 项目级 | [doc/README.md](doc/README.md)（总索引 / 需求台账 / 架构 / AI 五层 / 权限 / 规范 / 测试报告） |
 | 开发 Skill | [doc/05-开发skill/README.md](doc/05-开发skill/README.md) |
 | 后端 | [server_py/doc/README.md](code/backend/server_py/doc/README.md) |
 | Web 前端 | [vue3/doc/README.md](code/frontend/vue3/doc/README.md) |

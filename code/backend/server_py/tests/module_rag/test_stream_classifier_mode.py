@@ -41,6 +41,7 @@ def test_resolve_mode_node_yields_mode_decision():
             {
                 "requested_mode": "auto",
                 "exec_mode": "deep",
+                "runtime": "expert",
                 "mode_reason": "复合问题且工具齐备, 自动升级为深度执行",
             },
         )
@@ -52,6 +53,7 @@ def test_resolve_mode_node_yields_mode_decision():
     assert one.data == {
         "requested_mode": "auto",
         "exec_mode": "deep",
+        "runtime": "expert",
         "reason": "复合问题且工具齐备, 自动升级为深度执行",
     }
     assert one.content == one.data["reason"]

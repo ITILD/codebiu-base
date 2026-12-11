@@ -55,6 +55,10 @@ class AgentChatRequest(BaseModel):
 
     message: str = Field(..., min_length=1, description="用户消息")
     agent_id: str = Field(default="", description="智能体ID(空则用会话绑定的)")
+    runtime: str = Field(
+        default="",
+        description="运行时: fast / thinking / expert(空=智能体默认运行时; static_agent 忽略)",
+    )
 
 
 class AgentRunnerService:
@@ -230,6 +234,18 @@ class AgentRunnerService:
 
         full_response = ""
         process_blocks: list[dict] = []
+        # 运行时层(04 §2.3): 仅动态 Agent 可切换; static_agent 固定工作流忽略
+        runtime_spec = None
+        if (agent.decision_mode or "model") != "rule" and (agent.agent_kind or "chat") == "chat":
+            from module_agent.runtimes import get_runtime
+
+            runtime_spec = get_runtime(request.runtime or agent.default_runtime)
+            if runtime_spec is not None:
+                skill_ctx.runtime = runtime_spec.key.value
+                yield StreamOne(
+                    content=f"运行时: {runtime_spec.name}({runtime_spec.description})",
+                    stream_event_type=StreamEventType.STATUS,
+                )
         try:
             # 五拍协议(REQ-019 批次 5): 任务型 ai_agent(execution_strategy=plan_execute)
             # 走「一条清单、一个循环、一道闸门」, 完成由验收判定, 不走自由对话循环;
@@ -244,7 +260,17 @@ class AgentRunnerService:
                         self._accumulate(process_blocks, item)
                     yield item
                 return
-            async for item in self._run_loop(llm, messages, tools, skill_ctx):
+            # 运行时驱动执行形态: fast=直答 / thinking=有界 ReAct / expert=取证+自检+合成
+            if runtime_spec is not None and runtime_spec.key.value == "fast":
+                runner = self._run_direct(llm, messages)
+            elif runtime_spec is not None and runtime_spec.key.value == "expert":
+                runner = self._run_expert(llm, messages, tools, runtime_spec)
+            else:
+                max_rounds = (
+                    runtime_spec.max_loops if runtime_spec is not None else MAX_TOOL_ROUNDS
+                )
+                runner = self._run_loop(llm, messages, tools, skill_ctx, max_rounds=max_rounds)
+            async for item in runner:
                 if item.stream_event_type == StreamEventType.ANSWER:
                     full_response += item.content
                 elif item.stream_event_type != StreamEventType.STATUS:
@@ -497,13 +523,22 @@ class AgentRunnerService:
     # ── 内部: 工具调用循环 ──
 
     async def _run_loop(
-        self, llm, messages: list, tools: list, ctx: SkillContext
+        self,
+        llm,
+        messages: list,
+        tools: list,
+        ctx: SkillContext,
+        max_rounds: int = MAX_TOOL_ROUNDS,
     ) -> AsyncGenerator[StreamOne, None]:
-        """LLM 循环: 流式生成 → 有工具调用则执行回填再生成, 无则结束"""
+        """LLM 循环: 流式生成 → 有工具调用则执行回填再生成, 无则结束
+
+        :param max_rounds: 轮次上限(由运行时预算决定, 默认沿用 MAX_TOOL_ROUNDS)
+        """
+        rounds = max(1, int(max_rounds or MAX_TOOL_ROUNDS))
         answer_emitted = False  # 是否流式输出过正文(空响应兜底提示用)
-        for round_no in range(MAX_TOOL_ROUNDS):
+        for round_no in range(rounds):
             # 最后一轮强制不挂工具, 确保输出最终答案而非再次调用
-            last_round = round_no == MAX_TOOL_ROUNDS - 1
+            last_round = round_no == rounds - 1
             runnable = llm.bind_tools(tools) if tools and not last_round else llm
 
             if tools and round_no == 0:
@@ -606,6 +641,128 @@ class AgentRunnerService:
                 content="已达工具调用轮数上限且未生成最终回答, 请精简问题或重试",
                 stream_event_type=StreamEventType.ERROR,
             )
+
+    # ── 内部: 运行时执行形态(fast 直答 / expert 取证+自检+合成) ──
+
+    async def _run_direct(
+        self, llm, messages: list
+    ) -> AsyncGenerator[StreamOne, None]:
+        """fast 运行时: 单轮直答, 不挂工具、不进循环"""
+        emitted = False
+        async for chunk in llm.astream(messages):
+            for token in self._reasoning_text(chunk):
+                yield StreamOne(content=token, stream_event_type=StreamEventType.LLM_THINKING)
+            content = self._content_text(chunk)
+            if content:
+                emitted = True
+                yield StreamOne(content=content, stream_event_type=StreamEventType.ANSWER)
+        if not emitted:
+            yield StreamOne(
+                content="模型未返回正文内容(响应为空或被截断), 请重试或更换模型/运行时",
+                stream_event_type=StreamEventType.ERROR,
+            )
+
+    async def _run_expert(
+        self, llm, messages: list, tools: list, runtime_spec
+    ) -> AsyncGenerator[StreamOne, None]:
+        """expert 运行时: 有界取证(含自检补证) → 基于证据流式合成最终回答
+
+        取证阶段不向用户吐正文(证据过程只下发工具事件), 回答在循环外产出,
+        与 rag 深度取证同口径(设计 §3.3)。
+        """
+        from module_agent.service.agent_runner import AgentRunner
+
+        if not tools:
+            async for item in self._run_direct(llm, messages):
+                yield item
+            return
+
+        queue: asyncio.Queue[dict] = asyncio.Queue()
+
+        async def sink(event: dict) -> None:
+            await queue.put(event)
+
+        run_task = asyncio.create_task(
+            AgentRunner().run(
+                llm, list(messages), list(tools), runtime_spec.to_mode_config(), event_sink=sink
+            )
+        )
+        get_task: asyncio.Task | None = None
+        try:
+            while True:
+                if get_task is None:
+                    if run_task.done() and queue.empty():
+                        break
+                    get_task = asyncio.create_task(queue.get())
+                done, _ = await asyncio.wait(
+                    {run_task, get_task}, return_when=asyncio.FIRST_COMPLETED
+                )
+                if get_task in done:
+                    event = get_task.result()
+                    get_task = None
+                    item = self._runtime_event_stream(event)
+                    if item is not None:
+                        yield item
+                else:
+                    get_task.cancel()
+                    get_task = None
+        finally:
+            if get_task is not None and not get_task.done():
+                get_task.cancel()
+            if not run_task.done():
+                run_task.cancel()
+                run_task.add_done_callback(
+                    lambda t: t.exception() if not t.cancelled() else None
+                )
+
+        try:
+            result = await run_task
+        except Exception as e:
+            logger.warning(f"专家运行时取证失败, 退化为直答: {e}")
+            async for item in self._run_direct(llm, messages):
+                yield item
+            return
+
+        if result.status.value in ("degraded", "timeout") and not result.messages:
+            async for item in self._run_direct(llm, messages):
+                yield item
+            return
+
+        # 循环外合成: 证据已进 messages(ToolMessage), 明确要求只输出最终回答
+        synth_messages = list(result.messages)
+        synth_messages.append(
+            HumanMessage(
+                content=(
+                    "以上是取证过程, 证据以工具结果形式给出。现在只输出最终回答: "
+                    "基于证据作答并标注来源; 证据不足处如实说明, 不要编造, "
+                    "也不要复述取证过程或提及工具调用细节。"
+                )
+            )
+        )
+        async for item in self._run_direct(llm, synth_messages):
+            yield item
+
+    @staticmethod
+    def _runtime_event_stream(event: dict) -> StreamOne | None:
+        """运行时事件 → 前端可见事件(工具调用/自检)"""
+        event_type = str(event.get("type") or "")
+        if event_type == "tool_call":
+            return StreamOne(
+                content=str(event.get("content") or ""),
+                stream_event_type=StreamEventType.TOOL_CALL,
+                data={
+                    "tool_name": event.get("tool_name"),
+                    "arguments": event.get("arguments"),
+                    "status": event.get("status"),
+                    "runtime_event": "tool_call",
+                },
+            )
+        if event_type in ("self_check", "status"):
+            return StreamOne(
+                content=str(event.get("content") or ""),
+                stream_event_type=StreamEventType.STATUS,
+            )
+        return None
 
     # ── 内部: 消息抽取(与 rag StreamEventClassifier 同口径) ──
 

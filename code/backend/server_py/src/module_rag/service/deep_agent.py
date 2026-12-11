@@ -113,16 +113,18 @@ class DeepAgentRunner:
         conversation_id: str | None = None,
         query: str = "",
         rerank_limit: int = 20,
+        runtime_key: str = "",
     ) -> dict:
         """执行深度取证
 
         :param llm: 对话模型(需支持 bind_tools)
-        :param mode_config: 内置 Agent 的模式参数(ChatModeConfig)
+        :param mode_config: 运行时合并后的模式参数(ChatModeConfig / dict)
+        :param runtime_key: 命中的运行时键(仅观测与事件标注)
         :return: dict(deep_evidence, deep_events, deep_stop_reason,
                      knowledge_context_list, web_results, skill_context)
         """
         collector = _EvidenceCollector()
-        cfg = self._to_mode_config(mode_config)
+        cfg = self._to_mode_config(mode_config, runtime_key)
 
         tools = await self._build_tools(
             user_id=user_id,
@@ -130,6 +132,7 @@ class DeepAgentRunner:
             enable_websearch=enable_websearch,
             conversation_id=conversation_id,
             collector=collector,
+            runtime_key=runtime_key,
         )
 
         result = await self.agent_runner.run(llm, messages, tools, cfg)
@@ -161,6 +164,7 @@ class DeepAgentRunner:
         enable_websearch: bool,
         conversation_id: str | None,
         collector: _EvidenceCollector,
+        runtime_key: str = "",
     ) -> list[BaseTool]:
         """按会话可用能力构建工具清单(能力/权限/开关不满足即不注册)"""
         tools: list[BaseTool] = []
@@ -180,6 +184,7 @@ class DeepAgentRunner:
                 conversation_id=conversation_id,
                 collector=collector,
                 reserved=reserved,
+                runtime_key=runtime_key,
             )
         )
         return tools
@@ -265,6 +270,7 @@ class DeepAgentRunner:
         conversation_id: str | None,
         collector: _EvidenceCollector,
         reserved: set[str],
+        runtime_key: str = "",
     ) -> list[BaseTool]:
         """注册 Skill 句柄为工具(条件注册 + 会话级熔断)"""
         manifests = [
@@ -294,6 +300,7 @@ class DeepAgentRunner:
             conversation_id=conversation_id,
             priority_class="interactive",
             entry="agent",
+            runtime=runtime_key,
         )
 
         async def _on_mask(uid: str, reason: str) -> None:
@@ -508,8 +515,8 @@ class DeepAgentRunner:
     # ################ 预算映射 ################
 
     @staticmethod
-    def _to_mode_config(mode_config: Any) -> ModeConfig:
-        """内置 Agent 的模式参数 → 通用执行器预算(业务无关, 只做字段搬运)"""
+    def _to_mode_config(mode_config: Any, runtime_key: str = "") -> ModeConfig:
+        """运行时模式参数 → 通用执行器预算(业务无关, 只做字段搬运)"""
         get = mode_config.get if isinstance(mode_config, dict) else lambda key, default=None: getattr(mode_config, key, default)
         think_level = str(get("think_level", "off") or "off")
         return ModeConfig(
@@ -519,4 +526,6 @@ class DeepAgentRunner:
             wall_clock_s=int(get("wall_clock_s", 90) or 90),
             think_level_plan=think_level,
             think_level_answer="off",
+            verify_rounds=int(get("verify_rounds", 0) or 0),
+            runtime_key=runtime_key,
         )

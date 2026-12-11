@@ -49,6 +49,10 @@ class SkillContext(BaseModel):
         default=None, description="Agent 运行实例ID(五拍协议 agent_run_id, 观测关联 §7)"
     )
     entry: str = Field(default="web", description="触发入口: web/agent/task/debug")
+    runtime: str = Field(
+        default="",
+        description="本轮运行时上下文(fast/thinking/expert; 空=未经过运行时层), 供 AI 类 Skill 参照",
+    )
 
 
 class CapabilityMissingError(Exception):

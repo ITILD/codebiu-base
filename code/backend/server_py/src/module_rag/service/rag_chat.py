@@ -21,8 +21,9 @@ from module_ai.utils.llm.types import RoleType, ModelType
 from module_ai.utils.llm.chat.trim import messages_trim_with_max_tokens
 from module_ai.utils.llm.limits import count_tokens, messages_tokens
 from common.utils.fastapi_ex.exceptions import BusinessError
-# 模式即 Agent(REQ-019 §2.2): 两级模式解析器 + 内置对话 Agent 档位配置
-from module_agent.agents.builtin import ChatModeConfig, resolve_mode_config
+# 模式即 Agent(REQ-019 §2.2) + 运行时层(04 §2.3): 解析产物为运行时
+from module_agent.agents.builtin import ChatModeConfig, get_builtin_chat_agent, resolve_mode_config
+from module_agent.runtimes import get_runtime, normalize_runtime_key
 from module_agent.service.mode_policy import (
     ExecMode,
     IntentSignal,
@@ -234,10 +235,10 @@ class RagChatService:
         if not state.get("search_error") and not has_knowledge and not has_web:
             if state.get("kb_auto_only"):
                 return GraphNode.CHAT
-            if state.get("exec_mode") == "deep":
+            if RagChatService._enters_evidence_loop(state):
                 return GraphNode.DEEP
             return GraphNode.GAP
-        if state.get("exec_mode") == "deep":
+        if RagChatService._enters_evidence_loop(state):
             return GraphNode.DEEP
         return GraphNode.CHAT
 
@@ -298,12 +299,12 @@ class RagChatService:
     # ──────────────────────────────────────────────
 
     async def _resolve_mode_node(self, state: RagChatState) -> dict:
-        """模式解析: 智能体(agent_key) + 意图信号 + 工具可用性 → exec_mode + mode_reason
+        """运行时解析: 请求运行时/Agent 默认运行时 + 意图信号 + 工具可用性
 
-        内置对话智能体是唯一入口(会话页只提供两者):
-        - builtin_fast(快速): 固定 RAG 流程, 恒为 fast 档(模型关思考, 固定检索轮次)
-        - builtin_thinking(思考): ReAct 有界多轮, 有工具时恒为 deep 档(模型开思考)
-        其余/未选智能体沿用通用解析器(兼容旧客户端)。
+        运行时层(04 §2.3)是思维流程的唯一决策点:
+        - 显式请求运行时(请求体 runtime, 兼容旧 mode)优先;
+        - 否则取 Agent 默认运行时(builtin_fast=fast / builtin_thinking=thinking, 自定义 Agent 可配);
+        - 都没有时按意图自动选择; 强信号可从 thinking 升级为 expert(长思考检查)。
         """
         agent_key = str(state.get("agent_key") or "")
         agent_modes = state.get("agent_chat_modes") or {}
@@ -313,46 +314,53 @@ class RagChatService:
             has_web=bool(state.get("enable_websearch")),
             has_sandbox=False,
         )
-        requested = str(state.get("requested_mode") or RequestedMode.AUTO.value)
+        requested = str(
+            state.get("requested_runtime")
+            or state.get("requested_mode")
+            or RequestedMode.AUTO.value
+        )
+        manifest = get_builtin_chat_agent(agent_key) if agent_key else None
+        default_runtime = str(
+            state.get("agent_default_runtime")
+            or (manifest.default_runtime if manifest else "")
+            or ""
+        )
+        allowed = state.get("agent_runtimes") or (
+            list(manifest.runtimes) if manifest else None
+        )
 
-        if agent_key == "builtin_fast":
-            # 快速智能体: 固定 RAG 流程, 不升级、不开思考
-            decision = ModeDecision(
-                exec_mode=ExecMode.FAST,
-                mode_reason="快速智能体: 固定 RAG 检索流程, 不开启思考",
-                requested_mode=RequestedMode.FAST,
-                config=self._mode_config_of(agent_key, "fast", agent_modes),
-            )
-        elif agent_key == "builtin_thinking":
-            # 思考智能体: 有界 ReAct; 无工具时退化为仅检索+自答
-            mode = ExecMode.DEEP if tools.can_deep else ExecMode.THINKING
-            decision = ModeDecision(
-                exec_mode=mode,
-                mode_reason=(
-                    "思考智能体: 有界 ReAct 多轮取证"
-                    if tools.can_deep
-                    else "思考智能体: 无可用工具, 退化为检索+自答"
-                ),
-                requested_mode=RequestedMode.THINKING,
-                config=self._mode_config_of(agent_key, mode.value, agent_modes),
-            )
-        else:
-            decision = resolve_mode(
-                requested,
-                signals,
-                tools,
-                config_of=lambda m: self._mode_config_of(agent_key, m, agent_modes),
-            )
+        decision = resolve_mode(
+            requested,
+            signals,
+            tools,
+            config_of=lambda m: self._mode_config_of(agent_key, m, agent_modes),
+            agent_default=default_runtime,
+            allowed=list(allowed) if allowed else None,
+        )
         logger.info(
-            f"[Mode] agent={agent_key or '-'} requested={decision.requested_mode.value} "
-            f"exec={decision.exec_mode.value} reason={decision.mode_reason}"
+            f"[Runtime] agent={agent_key or '-'} requested={decision.requested_mode.value} "
+            f"runtime={decision.runtime_key} exec={decision.exec_mode.value} "
+            f"reason={decision.mode_reason}"
         )
         return {
             "requested_mode": decision.requested_mode.value,
             "exec_mode": decision.exec_mode.value,
+            "runtime": decision.runtime_key,
             "mode_reason": decision.mode_reason,
             "mode_config": decision.config.model_dump(),
         }
+
+    @staticmethod
+    def _enters_evidence_loop(state: RagChatState) -> bool:
+        """运行时是否进入取证/工具循环(由运行时声明, 不再硬编码 deep 判断)"""
+        spec = get_runtime(state.get("runtime"))
+        return bool(spec and spec.evidence_loop)
+
+    @staticmethod
+    def _prefers_rerank(state: RagChatState) -> bool:
+        """运行时是否检索后单独精排(fast 不精排)"""
+        spec = get_runtime(state.get("runtime"))
+        return bool(spec and spec.prefer_rerank)
 
 
     @staticmethod
@@ -374,23 +382,31 @@ class RagChatService:
         return ModeSignals(signals=frozenset(signals))
 
     @staticmethod
-    def _mode_config_of(agent_key: str, mode: str, agent_modes: dict | None = None):
-        """取该智能体某档位的运行参数(智能体 chat_modes 为唯一来源, §2.1)
+    def _mode_config_of(agent_key: str, runtime_key: str, agent_modes: dict | None = None):
+        """取该智能体对某运行时的参数覆盖(缺失返回 None, 由运行时默认预算兜底)
 
-        优先级: 库中智能体 chat_modes(管理员在智能体设置中的调整) >
-        代码内置 Manifest > 按档位回退内置智能体(旧客户端兼容)
+        优先级: 库中智能体 chat_modes(管理员调整) > 内置 Manifest > 运行时默认
+        (最后一级由 `runtimes.registry.merge_runtime_config` 完成)。
         """
-        if isinstance(agent_modes, dict) and isinstance(agent_modes.get(mode), dict):
-            try:
-                return ChatModeConfig.model_validate(agent_modes[mode])
-            except Exception as exc:
-                logger.warning(f"智能体 {agent_key} 的模式配置 {mode} 非法, 回退内置: {exc}")
+        if isinstance(agent_modes, dict):
+            keys = [runtime_key]
+            legacy = {"expert": "deep"}.get(runtime_key)
+            if legacy:
+                keys.append(legacy)
+            for key in keys:
+                if isinstance(agent_modes.get(key), dict):
+                    try:
+                        ChatModeConfig.model_validate(agent_modes[key])
+                    except Exception as exc:
+                        logger.warning(
+                            f"智能体 {agent_key} 的运行时配置 {key} 非法, 回退内置: {exc}"
+                        )
+                        continue
+                    # 返回原始 dict(仅覆盖显式声明的字段), 未声明项继续沿用运行时默认预算
+                    return agent_modes[key]
         if agent_key in ("builtin_fast", "builtin_thinking"):
-            config = resolve_mode_config(agent_key, mode)
-            if config is not None:
-                return config
-        fallback = "builtin_fast" if mode == "fast" else "builtin_thinking"
-        return resolve_mode_config(fallback, mode)
+            return resolve_mode_config(agent_key, runtime_key)
+        return None
 
     # ──────────────────────────────────────────────
     # 深度取证(REQ-019 §3.3)
@@ -425,6 +441,7 @@ class RagChatService:
                 conversation_id=state.get("conversation_id") or None,
                 query=query,
                 rerank_limit=int(state.get("rerank_limit", 20) or 20),
+                runtime_key=str(state.get("runtime") or ""),
             )
         except Exception as e:
             logger.warning(f"深度取证失败, 降级为已有证据: {e}", exc_info=True)
@@ -488,9 +505,8 @@ class RagChatService:
         attachment_names: list[str] = list(state.get("attachment_names") or [])
         temp_kb_id: str = (state.get("temp_kb_id") or "").strip()
         has_attachment = bool(attachment_names and temp_kb_id)
-        # 精排开关跟随执行模式(模式即 Agent): fast 档不单独精排, thinking/deep 档精排
-        exec_mode: str = state.get("exec_mode") or ""
-        deep_thinking: bool = exec_mode in ("thinking", "deep")
+        # 精排开关跟随运行时: fast 不单独精排, thinking/expert 精排
+        deep_thinking: bool = self._prefers_rerank(state)
         enable_websearch: bool = state.get("enable_websearch", False)
         # state 中获取前端传来的 rerank_limit，若无则给默认值 20
         rerank_limit: int = state.get("rerank_limit", 20)
@@ -932,12 +948,20 @@ class RagChatService:
                 logger.warning(f"读取会话智能体失败(按未选智能体处理): {exc}")
         # 智能体运行参数以库中配置为准(管理员可在智能体设置中调整)
         agent_modes: dict = {}
+        agent_default_runtime = ""
+        agent_runtimes: list[str] = []
         if agent_key:
             try:
                 from module_agent.service.agent import AgentService
 
                 agent_row = await AgentService().agent_dao.get(agent_key)
                 agent_modes = (agent_row.chat_modes if agent_row else None) or {}
+                agent_default_runtime = str(
+                    (getattr(agent_row, "default_runtime", "") if agent_row else "") or ""
+                )
+                agent_runtimes = list(
+                    (getattr(agent_row, "runtimes", None) if agent_row else None) or []
+                )
             except Exception as exc:
                 logger.warning(f"读取智能体运行参数失败(回退内置默认): {exc}")
         requested_mode = (chat_request.mode or "").strip().lower()
@@ -949,8 +973,13 @@ class RagChatService:
             RequestedMode.AUTO.value,
             RequestedMode.FAST.value,
             RequestedMode.THINKING.value,
+            RequestedMode.EXPERT.value,
         ):
             requested_mode = RequestedMode.AUTO.value
+        # 运行时: 请求体显式指定优先(旧客户端无此字段, 回退 mode/Agent 默认)
+        requested_runtime = normalize_runtime_key(getattr(chat_request, "runtime", ""))
+        if not requested_runtime:
+            requested_runtime = requested_mode
         explicit_deep = False
 
         input_state: RagChatState = {
@@ -962,6 +991,11 @@ class RagChatService:
             "user_id": user_id,
             "rerank_limit": getattr(chat_request, 'rerank_limit', 20), # 传递精排数量
             "enable_websearch": enable_websearch,
+            # ── 运行时层(04 §2.3): 动态 Agent 的思维流程由运行时决定 ──
+            "agent_default_runtime": agent_default_runtime,
+            "agent_runtimes": agent_runtimes,
+            "requested_runtime": requested_runtime,
+            "runtime": "",
             # ── REQ-019 模式即 Agent ──
             "agent_key": agent_key,
             "agent_chat_modes": agent_modes,

@@ -37,6 +37,29 @@ async def list_skills(
     return agent_service.list_skills()
 
 
+@router.get("/runtimes", summary="运行时清单(动态 Agent 的思维流程)", response_model=list[dict])
+async def list_runtimes(current_user_id: str = Depends(get_current_user_id)) -> list[dict]:
+    """运行时清单(前端选择器/编排页展示, 04 设计 §2.3)
+
+    仅动态 Agent(ai_agent/hybrid)可切换; static_agent 是固定工作流, 不支持切换。
+    """
+    from module_agent.runtimes import list_runtimes as _list
+
+    return [
+        {
+            "key": spec.key.value,
+            "name": spec.name,
+            "description": spec.description,
+            "kernel": spec.kernel.value,
+            "evidence_loop": spec.evidence_loop,
+            "verify_rounds": spec.verify_rounds,
+            "legacy_exec_mode": spec.legacy_exec_mode,
+            "budget": spec.budget(),
+        }
+        for spec in _list()
+    ]
+
+
 @router.get("/agents", summary="我可见的智能体列表", response_model=list[AgentResponse])
 async def list_agents(
     current_user_id: str = Depends(get_current_user_id),

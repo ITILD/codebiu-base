@@ -47,7 +47,7 @@
 - 验收模板：模板是**建议不是强制**（模型可加强不可削弱，`acceptance_hash` 机制不变）；write_plan 注入场景模板目录供模型选用。
 - 北极星看板：`GET /agent/metrics/north-star`（管理员），指标口径 = 05 §4.9 三项，来源 `agent_plan_item` + `skill_invocation`（by `agent_run_id`）；其余指标仅下钻用。
 - human 闭环：human 项到达时 run 以 `awaiting_human` 优雅收尾（不进程内等待），审批（或超时默认未通过）后 API 触发**续跑**（已完成项跳过）。
-- 关键约束（不变量）：场景 Agent 不得绕过五拍协议自造完成判定；产物必须落 VFS 才算可交付；react 场景无闸门但必须有自动结构校验；禁止 Agent 调 Agent、Skill 不互相编排（沿用 04/05）。
+- 关键约束（不变量）：场景 Agent 不得绕过五拍协议自造完成判定；产物必须落 VFS 才算可交付；react 场景无闸门但必须有自动结构校验；禁止 Agent 调 Agent，Skill 组合须显式声明（无环、限深 3），多步编排归 Agent（沿用 04/05）。
 
 ## 4. 验收标准
 

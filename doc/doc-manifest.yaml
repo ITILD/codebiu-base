@@ -92,6 +92,11 @@ docs:
     layer: project
     authority_for: [requirement-card-format]
     sync_triggers: [card-format-change]
+  - id: flowchart-index
+    path: doc/06-程序流程图/README.md
+    layer: project
+    authority_for: [visual-flowcharts, diagram-index]
+    sync_triggers: [module-change, route-change, flow-change, diagram-change]
   - id: dev-flow
     path: doc/03-规范/开发流程.md
     layer: project

@@ -210,12 +210,14 @@ export interface IntentResultData {
   conclusion?: string
 }
 
-/** 执行模式决策结论(CUSTOM rag.mode_decision value, REQ-019 §2.2) */
+/** 执行模式决策结论(CUSTOM rag.mode_decision value, REQ-019 §2.2 / 04 §2.3) */
 export interface ModeDecisionData {
-  /** 用户请求模式(auto/fast/thinking) */
+  /** 用户请求模式(auto/fast/thinking/expert) */
   requested_mode?: string
-  /** 执行模式(fast/thinking/deep) */
+  /** 旧执行模式投影(fast/thinking/deep), 存量展示兼容 */
   exec_mode?: string
+  /** 实际运行时(fast/thinking/expert) */
+  runtime?: string
   /** 决策理由(前端展示"为什么是这个模式") */
   reason?: string
 }

@@ -318,14 +318,21 @@ const CHAT_AGENTS: ChatAgentOption[] = [
   {
     id: 'builtin_fast',
     label: '快速',
-    description: '固定 RAG 流程：按固定次数检索重检后直接作答，模型不开启思考',
+    description: '运行时 fast：固定 RAG 检索流程，不进入工具循环，直接作答',
   },
   {
     id: 'builtin_thinking',
     label: '思考',
-    description: 'ReAct 智能体：有界多轮取证与精排融合，模型默认开启思考',
+    description: '运行时 thinking：有界 ReAct 多轮取证与精排融合；强信号自动升级为专家运行时',
   },
 ]
+/** 内置对话智能体 → 默认运行时(动态 Agent 可切换思维流程, 04 §2.3) */
+const AGENT_RUNTIME_MAP: Record<string, 'fast' | 'thinking'> = {
+  builtin_fast: 'fast',
+  builtin_thinking: 'thinking',
+}
+/** 本轮请求的运行时(自定义 Agent 不指定, 由后端 default_runtime/意图决定) */
+const selectedRuntime = computed(() => AGENT_RUNTIME_MAP[selectedAgentId.value])
 /** 起名助手静态文案(智能体列表加载完成前兜底, 避免空状态闪回通用描述) */
 const BABY_NAME_AGENT_ID = 'baby_name_agent'
 const BABY_NAME_META: ChatAgentOption = {
@@ -903,7 +910,11 @@ const startStream = async (
       // 其余智能体走 /agent/chat 工具调用链路; 交互响应以可读文本续发
       await sendAgentChatAguiStream(
         currentConversationId.value,
-        { message: request.message || userDisplay, agent_id: selectedAgentId.value },
+        {
+          message: request.message || userDisplay,
+          agent_id: selectedAgentId.value,
+          runtime: selectedRuntime.value,
+        },
         streamCallbacks,
       )
     }
@@ -965,6 +976,7 @@ const handleSend = async () => {
     {
       message,
       agent_id: selectedAgentId.value,
+      runtime: selectedRuntime.value,
       project_ids: effectiveProjectIds.value,
       kb_mode: kbMode.value,
       enable_websearch: enableWebsearch.value,

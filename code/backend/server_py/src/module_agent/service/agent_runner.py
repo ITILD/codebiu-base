@@ -14,7 +14,9 @@
    判定依据 = 最近一条消息是否为 `ToolMessage`;
 5. 工具结果以 `ToolMessage` 回填, **不进用户可见对话流**; 超长结果先截断预览;
 6. 未注册任何工具时退化为单轮问答, 不空转预算;
-7. 每步产出事件(工具名/参数摘要/结果摘要/档位/耗时), 供前端「思考过程」折叠展示。
+7. 每步产出事件(工具名/参数摘要/结果摘要/档位/耗时), 供前端「思考过程」折叠展示;
+8. 运行时驱动: `runtime_key` 仅做观测标识; 专家运行时按 `verify_rounds` 在取证结束后
+   插入自检补证轮次(长思考检查), 自检同样受四重预算约束(不额外放宽)。
 """
 
 import asyncio
@@ -26,7 +28,7 @@ from enum import StrEnum
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AnyMessage, ToolMessage
+from langchain_core.messages import AnyMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
 from module_ai.utils.llm.chat.think import with_think_mode
@@ -39,6 +41,12 @@ TOOL_RESULT_MAX_CHARS = 6000
 TOOL_EVENT_PREVIEW_CHARS = 400
 #: 单次工具调用独立硬超时(秒)
 DEFAULT_TOOL_TIMEOUT_S = 30
+#: 专家运行时自检补证指令(内部消息, 不进入用户可见对话流)
+VERIFY_INSTRUCTION = (
+    "【自检】请复核上面的证据是否足以回答问题: 先列出仍然缺失的关键信息; "
+    "若能通过工具补齐, 就直接发起工具调用; 若证据已充分, 只回复 SELF_CHECK_OK, "
+    "不要输出最终答案。"
+)
 
 
 class RunStatus(StrEnum):
@@ -65,7 +73,7 @@ class StopReason(StrEnum):
 
 @dataclass
 class ModeConfig:
-    """执行预算与思考档位配置(来自内置 Agent 的 `chat_modes`)"""
+    """执行预算与思考档位配置(来自运行时声明 + Agent `chat_modes` 覆盖)"""
 
     max_loops: int = 6
     max_model_calls: int = 8
@@ -75,6 +83,9 @@ class ModeConfig:
     think_level_answer: str = "off"   # 理解工具结果/填参步骤的思考档位
     tool_timeout_s: int = DEFAULT_TOOL_TIMEOUT_S
     max_tokens: int | None = None      # 历史裁剪上限(None=用工具默认)
+    # ---- 运行时层(Runtime) ----
+    runtime_key: str = ""              # 命中的运行时(fast / thinking / expert), 仅观测用
+    verify_rounds: int = 0             # 取证后自检补证轮次(专家运行时 > 0)
 
 
 @dataclass
@@ -151,6 +162,7 @@ class AgentRunner:
         loops = 0
         model_calls = 0
         tool_calls = 0
+        verifications = 0
 
         while True:
             # 规则 1/2: 轮次与模型调用预算 + 每轮开头墙钟检查
@@ -225,6 +237,26 @@ class AgentRunner:
             result.messages.append(ai_message)
             calls = list(getattr(ai_message, "tool_calls", None) or [])
             if not calls:
+                # 专家运行时: 取证结束后插入一次自检补证(长思考检查), 预算允许才执行
+                if (
+                    verifications < cfg.verify_rounds
+                    and model_calls < cfg.max_model_calls
+                    and loops < cfg.max_loops
+                ):
+                    verifications += 1
+                    result.messages.append(HumanMessage(content=VERIFY_INSTRUCTION))
+                    await self._emit(
+                        event_sink,
+                        {
+                            "type": "self_check",
+                            "status": "running",
+                            "content": f"专家运行时自检第 {verifications} 轮: 复核证据缺口",
+                            "verify_round": verifications,
+                            "elapsed_ms": int((time.monotonic() - step_started) * 1000),
+                        },
+                        result.events,
+                    )
+                    continue
                 result.stop_reason = StopReason.COMPLETED
                 break
 
@@ -299,8 +331,10 @@ class AgentRunner:
             "loops": loops,
             "model_calls": model_calls,
             "tool_calls": tool_calls,
+            "verifications": verifications,
             "elapsed_ms": int((time.monotonic() - started) * 1000),
             "wall_clock_s": cfg.wall_clock_s,
+            "runtime": cfg.runtime_key,
         }
         return result
 

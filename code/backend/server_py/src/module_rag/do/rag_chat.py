@@ -152,11 +152,16 @@ class RagChatState(MessagesState):
     web_results: list[WebCitation] | None  # 网络搜索结果(与知识片段合并精排后, 按相关度序)
     web_search_error: str | None  # 网络搜索失败原因(失败静默降级仅用知识库, 过程区块提示)
     search_error: str | None  # 知识库检索失败原因(None=检索正常), 供过程区块区分"失败"与"无结果"
+    # ── 运行时层(04 §2.3): 动态 Agent 的思维流程 ──
+    agent_default_runtime: str  # 智能体默认运行时(fast / thinking / expert)
+    agent_runtimes: list[str]  # 智能体开放的运行时白名单(空=不限制)
+    requested_runtime: str  # 本轮请求的运行时(auto/旧 mode/显式 runtime)
+    runtime: str  # 实际执行运行时: fast / thinking / expert
     # ── REQ-019 模式即 Agent(§2.2) ──
     agent_key: str  # 本轮执行智能体(内置: builtin_fast / builtin_thinking)
     agent_chat_modes: dict  # 智能体库中 chat_modes(运行参数, 管理员可调)
     requested_mode: str  # 用户请求模式: auto / fast / thinking
-    exec_mode: str  # 实际执行模式: fast / thinking / deep
+    exec_mode: str  # 旧执行模式投影: fast / thinking / deep(用量与前端兼容)
     mode_reason: str  # 模式决策依据(可观测, 前端展示"为什么是这个模式")
     explicit_deep: bool  # 显式深度信号(意图强信号, 供模式解析升级到 deep)
     conversation_id: str  # 会话ID(技能上下文注入)

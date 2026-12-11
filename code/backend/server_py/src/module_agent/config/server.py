@@ -20,6 +20,35 @@ from module_agent.controller import skill as skill_controller  # noqa: F401, E40
 
 
 @register_init_hook
+async def _ensure_runtime_columns() -> None:
+    """存量表补列: agent_agent.default_runtime / runtimes(运行时层, 幂等;
+    create_all 不为旧表加列)"""
+    from common.config.db import db_manager
+
+    if db_manager.db_rel is None:
+        return
+    from sqlalchemy import inspect, text
+
+    engine = db_manager.db_rel.engine
+    async with engine.begin() as conn:
+        cols = await conn.run_sync(
+            lambda sc: {c["name"] for c in inspect(sc).get_columns("agent_agent")}
+        )
+        if "default_runtime" not in cols:
+            await conn.execute(
+                text("ALTER TABLE agent_agent "
+                     "ADD COLUMN default_runtime VARCHAR(20) DEFAULT NULL")
+            )
+        if "runtimes" not in cols:
+            await conn.execute(
+                text("ALTER TABLE agent_agent ADD COLUMN runtimes JSONB DEFAULT NULL")
+            )
+        import logging
+
+        logging.getLogger(__name__).info("agent_agent 运行时列已就绪")
+
+
+@register_init_hook
 async def _sync_skill_assets() -> None:
     """建表后同步内置 Skill 清单到 ai_skill/ai_skill_version(幂等, 失败仅告警);
     恢复已发布的自定义 prompt Skill 注册(REQ-018 批次 2);

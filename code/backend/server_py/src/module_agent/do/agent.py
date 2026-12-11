@@ -67,7 +67,18 @@ class AgentBase(SQLModel):
     chat_modes: dict | None = Field(
         default=None,
         sa_column=Column(JSON),
-        description="对话模式配置 {模式名: 运行参数}(内置对话 Agent 只读同步, 代码为事实源)",
+        description="对话模式配置 {运行时键: 运行参数}(内置对话 Agent 只读同步, 代码为事实源)",
+    )
+    # ---- 运行时层(04 §2.3): 动态 Agent 的默认思维流程与可切换范围 ----
+    default_runtime: str | None = Field(
+        default=None,
+        max_length=20,
+        description="默认运行时: fast / thinking / expert(空=按意图自动; static_agent 忽略)",
+    )
+    runtimes: list[str] | None = Field(
+        default=None,
+        sa_column=Column(JSON),
+        description="可切换运行时白名单(空=不限制; 仅动态 Agent 生效)",
     )
 
 
@@ -123,7 +134,13 @@ class AgentUpdate(SQLModel):
         default=None, description="执行策略 direct/react/plan_execute"
     )
     chat_modes: dict | None = Field(
-        default=None, description="对话模式配置 {模式名: 运行参数}"
+        default=None, description="对话模式配置 {运行时键: 运行参数}"
+    )
+    default_runtime: str | None = Field(
+        default=None, description="默认运行时: fast / thinking / expert"
+    )
+    runtimes: list[str] | None = Field(
+        default=None, description="可切换运行时白名单(空=不限制)"
     )
 
 
@@ -144,5 +161,7 @@ class AgentResponse(SQLModel):
     steps: list[dict] | None = Field(default=None, description="job 步骤声明")
     execution_strategy: str | None = Field(default=None, description="ai_agent 执行策略")
     chat_modes: dict | None = Field(default=None, description="对话模式配置")
+    default_runtime: str | None = Field(default=None, description="默认运行时")
+    runtimes: list[str] | None = Field(default=None, description="可切换运行时白名单")
     created_at: datetime = Field(..., description="创建时间")
     updated_at: datetime = Field(..., description="最后更新时间")

@@ -1,7 +1,9 @@
-# REQ-018：AI 能力平台架构（Model / Skill / Agent 三层一等公民）
+# REQ-018：AI 能力平台架构（v1.4：暴露 / 运行时 / 能力 / 供给 / 数据 五层）
 - 域：AICAP　　状态：批次 1/2/3 已交付（全部三期落地：契约层/SkillRuntime/双 Skill 样板/kb_ingest_agent/三入口 → 队列拆分/附件链路/prompt Skill/断点续跑 → script 沙箱/Skill Hub/MCP adapter/计费口径；ai_agent 的 plan_execute 后置待单独立项）
 - 提出：用户　　日期：2026-11-11　　登记册：已加行 ✅
 - 一句话：把平台主要能力抽象为 Model（能力供给：ai_model + static_func）/ Skill（单一技能）/ Agent（一整套任务的工作流或角色）三层一等公民，抽象与能力逐级增大、每层均有 ai/static 双形态；问答自动调用、页面手动触发、Celery 排队三条入口共用一个 SkillRuntime。
+
+> **架构口径更新（2026-12-11，04 文档 v1.4）**：架构主轴已重构为 **暴露 / 运行时 / 能力 / 供给 / 数据 五层**——Controller / Agent / 队列是并列的暴露通道，动态 Agent 的思维流程由运行时层（fast / thinking / expert）声明与切换，Service 与 Skill 同属能力层且可显式组合，Agent 不再是最高抽象层。本文标题、一句话与 §3 中「三层一等公民」「Agent → Skill → Model(可选) → Service」为立项时口径，现行依赖为 `暴露层 → 运行时层（仅动态 Agent）→ 能力层 → 供给层 / 数据层`，以 [04](../04-AI能力平台架构设计.md) §2 为准。
 
 ## 1. 功能清单
 
@@ -27,12 +29,12 @@
 
 ## 3. 方案要点
 
-- 三层抽象与能力逐级增大：Model（ai_model 大小模型 + static_func 固定规则函数）→ Skill（ai_skill/static_skill/hybrid 单一技能）→ Agent（ai_agent ReAct / static_agent 固定工作流 / hybrid 编排）
-- 单向依赖 `Agent → Skill → Model(可选) → Service`；组合只在 Agent 层；static 能力零模型必须可运行
-- 三条入口（页面 Controller / 对话 Tool Adapter / Celery Executor）汇合于同一 SkillRuntime，同一 Skill 一份实现两种外壳（inline/queued）
+- 五层抽象：暴露层（Controller API / Agent / 任务队列）→ 运行时层（动态 Agent 的思维流程：fast / thinking / expert）→ 能力层（Service / Skill：ai_skill / static_skill / hybrid）→ 供给层（ai_model 大小模型 + static_func 固定规则函数）/ 数据层（DAO / DB / 向量库 / 对象存储）
+- 依赖只下行 `暴露层 → 能力层 → 供给层 / 数据层`；能力层内部可组合（Skill 组合须声明 `composes`、无环、限深 3），多步编排只在 Agent 通道；static 能力零模型必须可运行
+- 三条暴露通道（Controller / Agent / Celery）汇合于同一 SkillRuntime，同一 Skill 一份实现两种外壳（inline/queued）
 - 首个样板即需求举例：doc_parse（双产物）+ doc_chunk_index 两 Skill 由 kb_ingest_agent 编排；问答上传文件自动入库、知识库页手动触发、推 Celery 三路行为一致
 - v1.1 评审定案（2026-11-11，逐条见 04 文档 §11）：禁止 Agent 调用 Agent（无过渡形态）；降级分流在编排层 when/skip_if 表达；agent_job_run 设计内建不后置；队列机制/语义一步到位不做 v1/v2 分叉；API 契约一步到位（vue3/flutter 同交付适配）；「分期只是交付顺序，不是语义分期」
-- 外部生态接入增补（04 文档 §3.5，W-14/W-15）：社区 SKILL.md 渐进式包与 MCP server tools **不新增第四层、不绕过 SkillRuntime**——SKILL.md 包由 Skill Hub 加载器拆解（指令→prompt Skill、脚本→script 沙箱 Skill、references→知识资产，命名空间 `pack.{包名}`）；MCP tools 由 adapter 反射注册（JSON Schema→input_schema，命名空间 `mcp.{server}`）；skill_type 全枚举一步定义：builtin_tool/prompt/python_script/script/mcp_tool
+- 外部生态接入增补（04 文档 §3.5，W-14/W-15）：社区 SKILL.md 渐进式包与 MCP server tools **不新增层、不绕过 SkillRuntime**——SKILL.md 包由 Skill Hub 加载器拆解（指令→prompt Skill、脚本→script 沙箱 Skill、references→知识资产，命名空间 `pack.{包名}`）；MCP tools 由 adapter 反射注册（JSON Schema→input_schema，命名空间 `mcp.{server}`）；skill_type 全枚举一步定义：builtin_tool/prompt/python_script/script/mcp_tool
 - 设计权威文档：[04-AI能力平台架构设计](../04-AI能力平台架构设计.md)（TL;DR/判定树/契约/队列/数据模型/分期/评审定案全量）
 
 ## 4. 验收标准

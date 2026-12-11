@@ -170,6 +170,23 @@ class AgentService:
             agent.execution_strategy = req.execution_strategy
         if req.chat_modes is not None:
             agent.chat_modes = req.chat_modes
+        if req.default_runtime is not None:
+            from module_agent.runtimes import normalize_runtime_key
+
+            normalized = normalize_runtime_key(req.default_runtime)
+            if req.default_runtime and not normalized:
+                raise BusinessError(f"未知运行时: {req.default_runtime}")
+            agent.default_runtime = normalized or None
+        if req.runtimes is not None:
+            from module_agent.runtimes import normalize_runtime_key
+
+            normalized_list = []
+            for item in req.runtimes:
+                key = normalize_runtime_key(item)
+                if not key:
+                    raise BusinessError(f"未知运行时: {item}")
+                normalized_list.append(key)
+            agent.runtimes = normalized_list or None
         agent = await self.agent_dao.update(agent)
         return AgentResponse.model_validate(agent, from_attributes=True)
 
@@ -262,6 +279,7 @@ class AgentService:
                     or existed.agent_kind != manifest.agent_kind
                     or existed.decision_mode != manifest.decision_mode
                     or existed.execution_strategy != manifest.execution_strategy
+                    or existed.default_runtime != manifest.default_runtime
                     or not existed.chat_modes
                 )
                 if changed:
@@ -270,6 +288,8 @@ class AgentService:
                     existed.agent_kind = manifest.agent_kind
                     existed.decision_mode = manifest.decision_mode
                     existed.execution_strategy = manifest.execution_strategy
+                    existed.default_runtime = manifest.default_runtime
+                    existed.runtimes = existed.runtimes or list(manifest.runtimes)
                     existed.chat_modes = existed.chat_modes or chat_modes
                     await self.agent_dao.update(existed)
                     logger.info(f"内置对话智能体已刷新: {manifest.name}({manifest.key})")
@@ -288,6 +308,8 @@ class AgentService:
                     agent_kind=manifest.agent_kind,
                     decision_mode=manifest.decision_mode,
                     execution_strategy=manifest.execution_strategy,
+                    default_runtime=manifest.default_runtime,
+                    runtimes=list(manifest.runtimes),
                     chat_modes=chat_modes,
                 )
             )

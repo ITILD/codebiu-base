@@ -2,7 +2,7 @@
 
 Python 3.13 + FastAPI + SQLAlchemy 2.0(异步) + SQLModel + PostgreSQL + Milvus + Redis + Celery + S3 兼容对象存储(rustfs/MinIO)。
 
-> **AI 能力平台落点**：`module_ai` 提供 Model 供给（ai_model + static_func），`module_agent` 提供 SkillRuntime 与 Agent 编排；三层契约见 [04-AI能力平台架构设计](../../../doc/02-设计文档/04-AI能力平台架构设计.md) 与 [05-对话智能体与执行协议设计](../../../doc/02-设计文档/05-对话智能体与执行协议设计.md)。
+> **AI 能力平台落点**：`module_ai` 提供供给层能力（ai_model + static_func），`module_agent` 提供 Agent 通道、运行时层（`runtimes/`）与 SkillRuntime，其余模块以 Service / Skill 承载能力层实现；五层架构与契约见 [04-AI能力平台架构设计](../../../doc/02-设计文档/04-AI能力平台架构设计.md) 与 [05-对话智能体与执行协议设计](../../../doc/02-设计文档/05-对话智能体与执行协议设计.md)。
 
 ## 快速开始
 
