@@ -44,6 +44,8 @@ from module_task.controller import queue as task_queue_registry, worker_ops  # n
 from module_task.config import permissions as task_permissions  # noqa: F401
 # # 联系触达模块(验证码收发服务 + 通知中心站内信/订阅, REQ-011)
 from module_contact.controller import notification
+# # 通用沙箱模块(文件+脚本交给隔离工作区执行, 会话续跑/变更文件回读, REQ-020)
+from module_sandbox.controller import sandbox as sandbox_controller  # noqa: F401
 # # 智能体模块(AI 助手: Skill 注册表 + tool-calling 执行循环 + 自建助手, REQ-013)
 from module_agent.controller import agent as agent_controller  # noqa: F401
 # # 智能体模块: 能力平台(Skill 统一运行时/调用观测/job 编排, REQ-018)

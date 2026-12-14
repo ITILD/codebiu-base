@@ -45,6 +45,19 @@
           </h2>
           <span v-else flex-1 min-w-0 text-sm font-medium text-note>{{ t('asst_nav_chat') }}</span>
 
+          <!-- 对话文件: 上传附件 + AI 生成产物(临时工作目录), 支持预览/下载 -->
+          <button
+            v-if="currentConversationId"
+            shrink-0 flex items-center gap-1 rounded-full px-2.5 py-1.5
+            border-none bg-transparent text-sm text-note-sub cursor-pointer
+            transition hover:bg-note-tint hover:text-note-green
+            title="对话文件"
+            @click="filesPanelRef?.open()"
+          >
+            <el-icon :size="16"><Files /></el-icon>
+            <span class="hidden sm:inline">文件</span>
+          </button>
+
           <!-- 新建会话: 无边框胶囊按钮, 始终可见(侧栏收起时也能新建); 窄屏只留图标 -->
           <button
             shrink-0 flex items-center gap-1 rounded-full px-2.5 py-1.5
@@ -58,6 +71,9 @@
           </button>
         </div>
       </header>
+
+      <!-- 对话文件抽屉(上传附件 + AI 生成产物, 支持预览与下载) -->
+      <ConversationFilesPanel ref="filesPanelRef" :conversation-id="currentConversationId" />
 
       <!-- 消息流: 居中阅读宽度(过程区块/引用溯源/交互卡片 + 富文本) -->
       <ChatMessageList
@@ -241,7 +257,7 @@ import { onUnmounted } from 'vue'
 defineOptions({ name: 'RagConversation' })
 import {
   Fold, Expand, ChatDotRound,
-  EditPen, Document, List, DataAnalysis, MagicStick,
+  EditPen, Document, List, DataAnalysis, MagicStick, Files,
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -266,6 +282,7 @@ import { estimateTokens } from '@/modules/ai/utils/limits'
 import { getLastUsage } from '../api/usage'
 import type { LastUsage } from '../types/usage'
 import ConversationSidebar from '../components/ConversationSidebar.vue'
+import ConversationFilesPanel from '../components/ConversationFilesPanel.vue'
 import KnowledgeBasePicker from '../components/KnowledgeBasePicker.vue'
 import BabyNameForm from '../components/BabyNameForm.vue'
 import { i18n } from '@/common/i18n/language'
@@ -286,6 +303,8 @@ const { t } = i18n.global
 // ===== 会话列表 =====
 const conversations = ref<Conversation[]>([])
 const currentConversationId = ref<string | null>(null)
+// 对话文件抽屉(上传附件 + AI 生成产物)
+const filesPanelRef = ref<InstanceType<typeof ConversationFilesPanel> | null>(null)
 // 侧栏开关(桌面默认展开, 移动端默认收起为抽屉; 单一状态经 v-model 与侧栏组件共享)
 const sidebarOpen = ref(typeof window !== 'undefined' && window.innerWidth >= 768)
 
@@ -670,6 +689,7 @@ const selectConversation = async (conversationId: string) => {
   // 移动端侧栏为遮罩抽屉, 选中后收起露出消息区; 桌面常驻侧栏不收起
   if (window.innerWidth < 768) sidebarOpen.value = false
   currentConversationId.value = conversationId
+  filesPanelRef.value?.refreshIfOpen() // 抽屉打开时切会话同步刷新文件列表
   messages.value = []
   lastRoundUsage.value = null // 切换会话清空上一会话的本轮用量提示
   tempAttachments.value = [] // 切换会话清空未发送的附件(附件仅作用于当前会话)
@@ -900,6 +920,8 @@ const startStream = async (
       }, 1500)
     }
     messageListRef.value?.scrollToBottom(true)
+    // 本轮可能生成/修改了文件: 抽屉打开时静默刷新对话文件列表
+    filesPanelRef.value?.refreshIfOpen()
   }
 
   try {

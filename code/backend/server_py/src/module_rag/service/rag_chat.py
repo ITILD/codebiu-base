@@ -61,7 +61,7 @@ from module_rag.do.rag_chat import (
     WebCitation,
 )
 from module_rag.service.chat_message import ChatMessageService
-from module_rag.service.chat_attachment import get_temp_kb
+from module_rag.service.chat_attachment import get_temp_kb, prepare_conversation_workspace
 from module_rag.service.conversation import ConversationService
 from module_rag.service.conversation_title import maybe_auto_title
 from module_rag.service.user_model import UserModelService
@@ -309,10 +309,13 @@ class RagChatService:
         agent_key = str(state.get("agent_key") or "")
         agent_modes = state.get("agent_chat_modes") or {}
         signals = self._derive_mode_signals(state)
+        # 沙箱可用性按真实后端就绪探测(FEAT-SANDBOX-001): 就绪时无检索工具也可进入深度路径
+        from module_sandbox import get_manager
+
         tools = ToolAvailability(
             has_kb=bool(state.get("project_ids")),
             has_web=bool(state.get("enable_websearch")),
-            has_sandbox=False,
+            has_sandbox=await get_manager().ready(),
         )
         requested = str(
             state.get("requested_runtime")
@@ -426,9 +429,19 @@ class RagChatService:
 
         info: RagHelpInfo | None = state.get("rag_help_info")
         query = info.vector_search if info and info.vector_search else ""
+        conversation_id = state.get("conversation_id") or None
+        # 附件原文件投放会话沙箱工作区(思维/专家运行时用 sys.code_exec 做图像等二进制处理)
+        workspace = state.get("attachment_workspace") or {}
+        workspace_hint = (
+            self._format_workspace_hint(workspace)
+            if workspace
+            else await self._workspace_prompt_hint(
+                user_id, conversation_id, list(state.get("attachment_names") or [])
+            )
+        )
         # 取证阶段只需最近上下文, 避免历史过长挤占预算
         history = messages_trim_with_max_tokens(list(state["messages"]), max_tokens=4000)
-        messages = [SystemMessage(content=DEEP_AGENT_SYSTEM_PROMPT)] + history
+        messages = [SystemMessage(content=DEEP_AGENT_SYSTEM_PROMPT + workspace_hint)] + history
 
         try:
             result = await self._deep_runner.run(
@@ -438,7 +451,7 @@ class RagChatService:
                 messages=messages,
                 mode_config=state.get("mode_config") or {},
                 enable_websearch=bool(state.get("enable_websearch")),
-                conversation_id=state.get("conversation_id") or None,
+                conversation_id=conversation_id,
                 query=query,
                 rerank_limit=int(state.get("rerank_limit", 20) or 20),
                 runtime_key=str(state.get("runtime") or ""),
@@ -463,6 +476,43 @@ class RagChatService:
             ),
             "skill_context": result.get("skill_context") or "",
         }
+
+    @staticmethod
+    def _format_workspace_hint(workspace: dict) -> str:
+        """把工作区投放结果/文件清单格式化为取证提示词片段(空则返回空串)"""
+        seeded = workspace.get("seeded") or []
+        files = workspace.get("files") or []
+        if not seeded and not files:
+            return ""
+        lines = ["\n\n## 沙箱工作区(同一会话跨轮次保留)"]
+        if seeded:
+            lines.append(
+                "用户本轮上传的附件原文件已放入工作区: "
+                + ", ".join(f"{item['path']}({item['bytes']}B)" for item in seeded)
+            )
+        if files:
+            lines.append("当前工作区文件: " + ", ".join(files))
+        lines.append(
+            "需要图像处理/文件加工时用 sys.code_exec 直接读取上述路径(附件在 attachments/ 下, "
+            "不要编造路径或内容); 本轮写出的文件下一轮仍可继续处理。"
+        )
+        return "\n".join(lines)
+
+    @staticmethod
+    async def _workspace_prompt_hint(
+        user_id: str, conversation_id: str | None, attachment_names: list[str]
+    ) -> str:
+        """投放本轮附件原文件并把工作区实况写进取证提示词(不阻塞主链路, 失败返回空)"""
+        if not conversation_id:
+            return ""
+        try:
+            workspace = await prepare_conversation_workspace(
+                user_id, conversation_id, attachment_names
+            )
+        except Exception as e:  # noqa: BLE001 - 投放失败不影响取证
+            logger.warning(f"附件投放沙箱工作区失败(继续取证): {e}")
+            return ""
+        return RagChatService._format_workspace_hint(workspace)
 
     @staticmethod
     def _merge_knowledge(base: Any, extra: Any) -> list:
@@ -908,6 +958,16 @@ class RagChatService:
         )
         await self.chat_message_service.add(chat_message_user)
 
+        # 附件原文件投放会话沙箱工作区(与运行时无关: 本轮为快速直答时, 下一轮思考运行时仍能读到文件)
+        attachment_workspace: dict = {}
+        if attachments:
+            try:
+                attachment_workspace = await prepare_conversation_workspace(
+                    user_id, conversation_id, list(attachments)
+                )
+            except Exception as exc:  # noqa: BLE001 - 投放失败不影响问答
+                logger.warning(f"附件投放沙箱工作区失败(继续问答): {exc}")
+
         # 3. 解析联网开关: 请求级显式覆盖优先, 未传(None)跟随通用配置全局默认
         enable_websearch = chat_request.enable_websearch
         if enable_websearch is None:
@@ -988,6 +1048,7 @@ class RagChatService:
             "kb_auto_only": kb_auto_only,
             "temp_kb_id": temp_kb.id if temp_kb else "",
             "attachment_names": attachments,
+            "attachment_workspace": attachment_workspace,
             "user_id": user_id,
             "rerank_limit": getattr(chat_request, 'rerank_limit', 20), # 传递精排数量
             "enable_websearch": enable_websearch,
@@ -1056,6 +1117,18 @@ class RagChatService:
 
                     yield item
 
+            # 本轮结束: 回收沙箱工作区累计产出的交付物(pptx/docx/xlsx 等),
+            # 以 FILE_GEN 事件下发下载卡片, 并随助手消息落库(历史可恢复下载)
+            files = await self._collect_sandbox_files(conversation_id)
+            if files:
+                file_event = StreamOne(
+                    content="、".join(f["name"] for f in files),
+                    stream_event_type=StreamEventType.FILE_GEN,
+                    data={"files": files},
+                )
+                self._accumulate_process_block(process_blocks, file_event)
+                yield file_event
+
         except Exception as e:
             logger.error(f"流式聊天失败: {e}", exc_info=True)
             yield StreamOne(
@@ -1114,6 +1187,30 @@ class RagChatService:
                         )
                 if cancelled:
                     raise
+
+    async def _collect_sandbox_files(self, conversation_id: str) -> list[dict]:
+        """取回本轮会话沙箱工作区累计产出的交付物(文件生成闭环)
+
+        沙箱按会话隔离(`agent-<conversation_id>`), 运行时多次执行的产物在会话内累积;
+        这里过滤掉输入附件/技能资源与中间脚本, 只回传可下载的交付物。
+        沙箱不可用或会话不存在时返回空, 不影响问答主链路。
+        """
+        try:
+            from module_sandbox import get_manager
+
+            manager = get_manager()
+            if not await manager.ready():
+                return []
+            session = await manager.get_session(f"agent-{conversation_id}")
+            changes = session.take_recent_changes()
+        except Exception as exc:  # noqa: BLE001 - 沙箱未启用时无产物可回传
+            logger.debug(f"收集沙箱产物跳过(会话={conversation_id}): {exc}")
+            return []
+
+        files: list[dict] = []
+        from module_rag.utils.conversation_files import build_deliverable_items
+
+        return build_deliverable_items(conversation_id, changes)
 
     async def _record_usage(
         self,

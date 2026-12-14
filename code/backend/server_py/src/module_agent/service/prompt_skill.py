@@ -74,6 +74,35 @@ def _render_template(template: str, values: dict[str, Any]) -> str:
     return _TEMPLATE_VAR.sub(_sub, template)
 
 
+async def _seed_package_scripts(manifest: SkillManifest, ctx) -> list[str]:
+    """把社区包 scripts/ 树投放进会话沙箱工作区 skills/<包名>/, 返回顶层入口路径
+
+    目的: SKILL.md 里 `python scripts/xxx.py` 的写法在会话工作区真正可执行(脚本 Skill 默认
+    不暴露给模型, 由模型经 sys.code_exec 调用); 无会话/无包资产/沙箱不可用时静默跳过。
+    """
+    from module_agent.service.skill_hub import package_assets
+
+    assets = package_assets(manifest.namespace)
+    session_id = getattr(ctx, "sandbox_session_id", None)
+    if not assets or not session_id:
+        return []
+    package = manifest.namespace.split(".", 1)[-1]
+    try:
+        from module_sandbox import get_manager
+
+        manager = get_manager()
+        if not await manager.ready():
+            return []
+        session = await manager.open_session(session_id)
+        await session.put_files(
+            {f"skills/{package}/{rel}": content for rel, content in assets.items()}
+        )
+    except Exception as e:  # noqa: BLE001 - 投放失败不影响指令生成
+        logger.warning("技能包脚本投放沙箱失败 %s: %s", manifest.namespace, e)
+        return []
+    return [f"skills/{package}/{rel}" for rel in sorted(assets) if rel.count("/") == 1]
+
+
 def make_prompt_runner(manifest: SkillManifest):
     """为 prompt Skill 生成专属执行闭包(签名同 impl 契约, 走同一 load_impl 缓存)"""
     template = str((manifest.prompt or {}).get("template") or "")
@@ -91,6 +120,8 @@ def make_prompt_runner(manifest: SkillManifest):
         from module_rag.service.user_model import UserModelService
 
         await progress(30, "渲染提示词")
+        # 社区包: 先把 scripts/ 树放进会话工作区, 指令中的脚本路径才可直接执行
+        seeded = await _seed_package_scripts(manifest, ctx)
         rendered = _render_template(template, skill_input)
         if output_format == "json":
             rendered += "\n\n请仅输出合法 JSON, 不要包含其它说明文字。"
@@ -100,6 +131,12 @@ def make_prompt_runner(manifest: SkillManifest):
             raise CapabilityMissingError("chat 模型不可用: 请在模型管理中配置对话模型")
         message = await llm.ainvoke([HumanMessage(content=rendered)])
         text = getattr(message, "content", None) or str(message)
+        if seeded:
+            text += (
+                "\n\n[沙箱工作区] 该技能包的脚本已放入会话工作区(多轮复用): "
+                + ", ".join(seeded)
+                + "; 可用 sys.code_exec(language=python/bash) 直接调用。"
+            )
         await progress(100, "生成完成")
         # meta.tokens 由观测层经 usage 回填(pipeline 内建批次 3 细化)
         return {"text": text, "meta": {"output_format": output_format}}

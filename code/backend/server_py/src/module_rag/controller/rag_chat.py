@@ -6,8 +6,11 @@ RAG 聊天控制器
 """
 
 from fastapi import APIRouter, Depends, File, Request, UploadFile, status
+from fastapi.responses import Response
 from sse_starlette import EventSourceResponse
-from common.utils.fastapi_ex.exceptions import BusinessError
+import mimetypes
+from urllib.parse import quote
+from common.utils.fastapi_ex.exceptions import BusinessError, NotFoundError
 from module_file.do.filesystem import (
     EntryCreateRequest,
     MultipartCompleteRequest,
@@ -245,6 +248,88 @@ async def summarize_conversation(
     - 持久化更新对话标题
     """
     return await rag_chat_service.summarize_conversation(conversation_id, current_user_id)
+
+
+async def _owned_conversation_or_404(conversation_id: str, user_id: str):
+    """校验会话存在且归属当前用户(临时工作目录按会话隔离, 不允许越权访问)"""
+    from module_rag.service.conversation import ConversationService
+
+    conversation = await ConversationService().get(conversation_id)
+    if conversation is None or conversation.user_id != user_id:
+        raise NotFoundError("会话不存在或无权访问")
+    return conversation
+
+
+@router.get(
+    "/{conversation_id}/files",
+    summary="当前对话关联文件(上传附件 + 沙箱生成产物)",
+)
+async def list_conversation_files(
+    conversation_id: str,
+    current_user_id: str = Depends(require_permission("rag", "chat", "read")),
+) -> dict:
+    """
+    列出当前对话的临时工作目录文件: 上传附件(`attachments/`)与 AI 生成产物
+
+    上传附件与生成产物都落在会话沙箱工作区，`category` 区分来源，`previewable`
+    标记浏览器端可预览类型；运行时资源(`skills/`)与内部文件不返回。
+    """
+    from module_rag.utils.conversation_files import build_conversation_file_items
+
+    await _owned_conversation_or_404(conversation_id, current_user_id)
+    try:
+        from module_sandbox import get_manager
+
+        session = await get_manager().get_session(f"agent-{conversation_id}")
+        files = await session.list_files()
+    except Exception as e:  # noqa: BLE001 - 会话未创建/已回收时视为空目录
+        logger.debug(f"读取对话工作区文件列表为空({conversation_id}): {e}")
+        files = []
+    return {
+        "conversation_id": conversation_id,
+        "files": build_conversation_file_items(conversation_id, files),
+    }
+
+
+@router.get(
+    "/{conversation_id}/sandbox-files/{file_path:path}",
+    summary="下载/预览问答沙箱产物文件(会话归属校验)",
+)
+async def download_sandbox_file(
+    conversation_id: str,
+    file_path: str,
+    current_user_id: str = Depends(require_permission("rag", "chat", "read")),
+) -> Response:
+    """
+    读取会话沙箱工作区内的文件(上传附件原文件 / AI 生成产物)
+
+    沙箱工作区按会话隔离(`agent-<conversation_id>`), 这里只放行会话归属者本人:
+    浏览器下载需携带鉴权头, 前端统一走 authFetch/blob, 不暴露直链。
+    """
+    await _owned_conversation_or_404(conversation_id, current_user_id)
+
+    try:
+        from module_sandbox import get_manager
+        from module_sandbox.service.base import SandboxError
+
+        session = await get_manager().get_session(f"agent-{conversation_id}")
+        data = await session.read_file(file_path)
+    except (SandboxError, OSError) as e:
+        raise NotFoundError(f"文件不存在或会话已过期: {e}")
+
+    filename = file_path.rsplit("/", 1)[-1] or "download"
+    ascii_name = filename.encode("ascii", "ignore").decode().strip() or "download"
+    media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename=\"{ascii_name}\"; "
+                f"filename*=UTF-8''{quote(filename)}"
+            )
+        },
+    )
 
 
 # 注册路由(挂在 /rag/rag-chat 前缀下)

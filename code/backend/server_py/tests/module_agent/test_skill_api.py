@@ -97,3 +97,10 @@ class TestSkillApi:
         assert caps["content_hash"]["kind"] == "static_func"
         assert caps["content_hash"]["available"] is True
         assert caps["chat"]["kind"] == "ai_model"
+
+    async def test_code_exec_skill_registered(self, client):
+        """思维运行时沙箱代码执行句柄(FEAT-SANDBOX-001; 沙箱端点已迁至 /sandbox 独立模块)"""
+        resp = await client.get("/agent/skills")
+        assert resp.status_code == 200
+        keys = {s["key"] for s in resp.json()}
+        assert "sys.code_exec" in keys

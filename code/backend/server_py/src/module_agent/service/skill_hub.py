@@ -217,6 +217,16 @@ def _unregister(uid: str) -> None:
         sr._impl_cache.pop(manifest.impl_ref, None)
 
 
+#: 包脚本树缓存(命名空间 → {包内相对路径: 内容}): 供 prompt Skill 调用时投放进沙箱工作区,
+#: 使 SKILL.md 里 `python scripts/xxx.py` 的指令在会话工作区真正可执行(进程内缓存, 重启由恢复重建)
+PACKAGE_ASSETS: dict[str, dict[str, str]] = {}
+
+
+def package_assets(namespace: str) -> dict[str, str]:
+    """读取包脚本树缓存(pack.{包名}); 未加载返回空字典"""
+    return PACKAGE_ASSETS.get(namespace) or {}
+
+
 class SkillHubService:
     """社区包导入/清单/删除(拆解注册同表同治)"""
 
@@ -246,6 +256,8 @@ class SkillHubService:
             "references": references,
             "files": sorted(files),
         }
+        # 脚本树入进程内缓存: prompt Skill 调用时投放进沙箱工作区(SKILL.md 中的脚本路径可直接执行)
+        PACKAGE_ASSETS[namespace] = dict(package_payload["scripts"])
         async with db_manager.db_rel.session_factory() as session:
             rows: list[AiSkill] = []
             version = main.version
@@ -459,6 +471,11 @@ async def restore_skill_hub_packages() -> dict:
     for snapshot in snapshots:
         try:
             manifest = SkillManifest(**{k: v for k, v in snapshot.items() if not k.startswith("_")})
+            # 进程重启后脚本树从快照 _package 重建(prompt Skill 投放沙箱工作区用)
+            package = snapshot.get("_package") or {}
+            scripts = package.get("scripts") or {}
+            if scripts and manifest.namespace not in PACKAGE_ASSETS:
+                PACKAGE_ASSETS[manifest.namespace] = dict(scripts)
             _register_external(manifest)
             restored += 1
         except Exception as e:

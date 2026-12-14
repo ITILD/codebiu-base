@@ -72,6 +72,8 @@ export const AGUI_CUSTOM_NAME = {
   INTERACTION: 'rag.interaction',
   /** 执行模式决策结论(模式即 Agent, REQ-019 §2.2) */
   MODE_DECISION: 'rag.mode_decision',
+  /** 沙箱产物文件清单(FEAT-SANDBOX-001: 问答生成的文档可下载) */
+  FILE_GEN: 'rag.file_gen',
   /** 五拍协议任务清单更新(全量替换, REQ-002 §6.1) */
   PLAN_UPDATE: 'agent.plan_update',
   /** 五拍协议单项验收裁决 */
@@ -220,4 +222,16 @@ export interface ModeDecisionData {
   runtime?: string
   /** 决策理由(前端展示"为什么是这个模式") */
   reason?: string
+}
+
+/** 沙箱产物文件(问答会话工作区生成, CUSTOM rag.file_gen value.files 单项) */
+export interface SandboxFileInfo {
+  /** 文件名(展示与下载默认名) */
+  name: string
+  /** 工作区相对路径 */
+  path: string
+  /** 文件字节数 */
+  size: number
+  /** 下载地址(后端相对路径, 前端拼 API_PREFIX 并带鉴权头) */
+  url: string
 }

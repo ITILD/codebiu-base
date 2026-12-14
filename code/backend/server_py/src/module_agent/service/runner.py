@@ -126,14 +126,21 @@ class AgentRunnerService:
                 if resolved.available:
                     available.add(key)
 
-        # 特性授权: 显式勾选视为授权; 知识库按项目范围
+        # 特性授权: 显式勾选视为授权; 知识库按项目范围;
+        # 沙箱还需后端就绪(通用配置「脚本沙箱」), 不可用则不注册并由门控显式跳过(FEAT-AICAP-018)
         features: set[str] = set()
         if ctx.project_ids:
             features.add(FEATURE_KNOWLEDGE_BASE)
+        sandbox_requested = False
         for manifest in manifests:
             if FEATURE_WEB in manifest.requires_features:
                 features.add(FEATURE_WEB)
             if FEATURE_SANDBOX in manifest.requires_features:
+                sandbox_requested = True
+        if sandbox_requested:
+            from module_sandbox import get_manager
+
+            if await get_manager().ready():
                 features.add(FEATURE_SANDBOX)
 
         return await build_gated_tools(
@@ -217,6 +224,8 @@ class AgentRunnerService:
             project_ids=agent.default_project_ids or [],
             conversation_id=conversation_id,
             entry="agent",
+            # 同一会话固定沙箱工作区: 多轮代码执行可续跑(上一轮产物本轮可见)
+            sandbox_session_id=f"agent-{conversation_id}",
         )
         # skills=[] 表示明确不挂载任何工具(与 None=全量区分);
         # 门控(能力/特性/熔断)未通过的技能不注册, 并以 STATUS 告知用户原因
@@ -228,6 +237,19 @@ class AgentRunnerService:
                 content=f"部分技能本次不可用已跳过: {brief}",
                 stream_event_type=StreamEventType.STATUS,
             )
+        # 沙箱回退显式告知(降级必须显式): 配置后端不可用时脚本改以回退后端执行
+        if any("sandbox" in m.requires_features for m in registration.manifests):
+            from module_sandbox import get_manager
+
+            sandbox = await get_manager().status()
+            if sandbox["fallback"]:
+                yield StreamOne(
+                    content=(
+                        f"脚本沙箱: 配置后端 {sandbox['configured_backend']} 不可用, "
+                        f"本次脚本执行已回退 {sandbox['active_backend']}(可在 通用配置→脚本沙箱 调整)"
+                    ),
+                    stream_event_type=StreamEventType.STATUS,
+                )
         history = await self._load_history(conversation_id)
         # 本轮消息列表: 系统提示 + 历史 + 当前问题(工具调用轮在尾部追加)
         messages: list = [SystemMessage(content=prompt), *history, HumanMessage(content=raw_message)]

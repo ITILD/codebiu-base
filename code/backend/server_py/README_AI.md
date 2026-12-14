@@ -52,6 +52,7 @@
 | 新增初始化数据 | `config/server.py` 注册 `@register_init_hook`，必须幂等 |
 | 新增外部服务 | 放对应模块 `utils/` 适配器；工厂/注册表可扩展；密钥不进基线 |
 | 依赖变更 | 先 grep 复用，再确认无 500MB+ 大库，`pyproject.toml` 同步 |
+| 可选执行后端 | 通用沙箱（module_sandbox）的 `e2b` 后端为**可选依赖**（`uv pip install e2b`），不进主锁；缺依赖或未配 key 时自动回退 `local`（零依赖），后端由通用配置「脚本沙箱」切换。AI 对话内代码执行走 `/sandbox` 服务层，不在 module_agent 内自建子进程。本地沙箱子进程 `PATH` 与宿主一致、`NODE_PATH` 并入 `temp_source/node_modules`（社区技能包依赖在该目录预装：`pptxgenjs` / `docx`，需 `npm install`；`unzip`/`zip` 用于 Office 文档解包编辑）；xlsx 生成依赖主锁内 `openpyxl` / `pandas`。问答产物经 `rag.file_gen` 回传，前端从 `/rag/rag-chat/{conversation_id}/sandbox-files/{path}` 鉴权下载 |
 
 ## 4. 验证命令
 

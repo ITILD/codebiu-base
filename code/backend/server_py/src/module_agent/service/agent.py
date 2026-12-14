@@ -216,7 +216,7 @@ class AgentService:
             (
                 BUILTIN_AGENT_ID,
                 "全能智能体",
-                "挂载全部只读技能(联网搜索/图片OCR/文件检索/知识库问答)",
+                "挂载全部内置技能(联网搜索/图片OCR/文件检索/知识库问答/沙箱代码执行)",
                 DEFAULT_AGENT_PROMPT,
                 list(SKILL_REGISTRY.keys()),
             ),

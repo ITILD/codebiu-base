@@ -139,6 +139,8 @@
 
       <!-- ============================== 技能 Skill ============================== -->
       <el-tab-pane label="技能" name="skill" lazy>
+        <!-- 脚本沙箱状态条(FEAT-AICAP-018): 无 agent:skill:read 权限时自动隐藏 -->
+        <SandboxStatusPanel />
         <div mb-3 flex flex-wrap items-center gap-2>
           <el-input
             v-model="skillKeyword" clearable class="w-full sm:w-56"
@@ -429,6 +431,7 @@ import AgentEditDialog from '../components/AgentEditDialog.vue'
 import SkillDebugDrawer from '../components/SkillDebugDrawer.vue'
 import CustomSkillEditDialog from '../components/CustomSkillEditDialog.vue'
 import ExternalSkillsPanel from '../components/ExternalSkillsPanel.vue'
+import SandboxStatusPanel from '@/modules/sandbox/components/SandboxStatusPanel.vue'
 import PromptEditDialog from '../components/PromptEditDialog.vue'
 import ViewToggle from '@/common/components/ViewToggle.vue'
 import { listAllAgents, listSkills, deleteAgent, listCustomSkills, publishCustomSkill, deprecateCustomSkill } from '../api/agent'

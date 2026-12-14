@@ -12,6 +12,7 @@ from common.config.dynamic.schemas import (
     EmailSettings,  # noqa: F401
     FileSystemSettings,  # noqa: F401
     ParserSettings,  # noqa: F401
+    SandboxSettings,  # noqa: F401
     SmsSettings,  # noqa: F401
     TasksSettings,  # noqa: F401
     TokenSettings,  # noqa: F401

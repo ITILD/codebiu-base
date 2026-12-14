@@ -13,10 +13,11 @@ import ProcessBlock from './ProcessBlock.vue'
 import AgentPlanCard from './AgentPlanCard.vue'
 import InteractiveCard from './InteractiveCard.vue'
 import AnswerSourceBar from './AnswerSourceBar.vue'
+import FileDeliverables from './FileDeliverables.vue'
 import { copyToClipboard, exportMarkdownToDocx, exportMarkdownToPdf } from '@/common/utils/export'
 import { StreamEventType } from '@/common/types/chat'
 import type { DisplayMessage } from '@/common/types/chat'
-import type { AgentPlanItem, InteractionResponsePayload } from '@/common/types/agui'
+import type { AgentPlanItem, InteractionResponsePayload, SandboxFileInfo } from '@/common/types/agui'
 
 interface Props {
   messages: DisplayMessage[]
@@ -113,10 +114,28 @@ const planItems = (msg: DisplayMessage): AgentPlanItem[] => {
   return (block?.data?.items as AgentPlanItem[] | undefined) ?? []
 }
 
-/** 过程区块(排除任务清单块, 避免清单被当成普通日志行) */
+/** 产物文件(沙箱工作区生成, file_gen 块 data.files; 按路径去重) */
+const deliverableFiles = (msg: DisplayMessage): SandboxFileInfo[] => {
+  const seen = new Set<string>()
+  const files: SandboxFileInfo[] = []
+  for (const block of msg.blocks ?? []) {
+    if (block.stream_event_type !== StreamEventType.FILE_GEN) continue
+    const items = (block.data?.files as SandboxFileInfo[] | undefined) ?? []
+    for (const item of items) {
+      if (!item?.path || seen.has(item.path)) continue
+      seen.add(item.path)
+      files.push(item)
+    }
+  }
+  return files
+}
+
+/** 过程区块(排除任务清单/产物清单, 它们有专属卡片) */
 const processBlocks = (msg: DisplayMessage) =>
   (msg.blocks ?? []).filter(
-    (b) => b.stream_event_type !== StreamEventType.AGENT_PLAN
+    (b) =>
+      b.stream_event_type !== StreamEventType.AGENT_PLAN &&
+      b.stream_event_type !== StreamEventType.FILE_GEN
   )
 
 const handleCopy = async (text: string) => {
@@ -214,6 +233,9 @@ const handleExportPdf = async (msg: DisplayMessage) => {
             >
               <MarkdownContent :content="msg.content" :block-id="msg.id" />
             </div>
+
+            <!-- 产物文件下载卡片(沙箱生成的 pptx/docx/xlsx 等) -->
+            <FileDeliverables :files="deliverableFiles(msg)" />
 
             <!-- 参考来源引用栏: 检索引用按来源分组为 chips, 点击查看命中片段详情 -->
             <AnswerSourceBar

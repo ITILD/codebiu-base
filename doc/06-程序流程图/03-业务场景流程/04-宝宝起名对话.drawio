@@ -1,71 +1,139 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<mxfile host="app.diagrams.net" agent="codebiu-doc" version="24.7.17">
+<?xml version='1.0' encoding='UTF-8'?>
+<mxfile host="app.diagrams.net" agent="codebiu-doc-ppt" version="24.7.17">
   <diagram id="page-1" name="业务场景 · 宝宝起名对话">
-    <mxGraphModel dx="1820" dy="1738" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1820" pageHeight="1738" math="0" shadow="0">
+    <mxGraphModel dx="1320" dy="776" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="776" math="0" shadow="0">
       <root>
-        <mxCell id="0"/>
-        <mxCell id="1" parent="0"/>
-        <mxCell id="txt1" value="业务场景 · 宝宝起名对话" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=22;fontColor=#1F2A37;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="40" y="26" width="1200" height="34" as="geometry"/></mxCell>
-        <mxCell id="txt2" value="对话式信息收集 → 固定规则推算（static Skill）→ 候选名生成 → 三才五格评分 → 推荐输出" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="40" y="66" width="1500" height="26" as="geometry"/></mxCell>
-        <mxCell id="g1" value="对话引导与取数" style="swimlane;html=1;rounded=1;arcSize=2;startSize=28;fillColor=#F7F9FC;strokeColor=#AAB4C4;fontSize=12;fontStyle=1;fontColor=#334155;verticalAlign=top;collapsible=0;" vertex="1" parent="1"><mxGeometry x="28" y="134" width="242" height="1282" as="geometry"/></mxCell>
-        <mxCell id="g2" value="候选生成与评分输出" style="swimlane;html=1;rounded=1;arcSize=2;startSize=28;fillColor=#F4F8FE;strokeColor=#AAB4C4;fontSize=12;fontStyle=1;fontColor=#334155;verticalAlign=top;collapsible=0;" vertex="1" parent="1"><mxGeometry x="288" y="134" width="242" height="1282" as="geometry"/></mxCell>
-        <mxCell id="b0" value="入口：空态功能卡片&lt;br&gt;或 /rag BabyNameForm" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="168" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="b1" value="选择「宝宝起名助手」&lt;br&gt;agent_id=baby_name_agent" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="298" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="b2" value="第一步：收集信息&lt;br&gt;姓氏 / 性别 / 公历生日" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="428" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="b3" value="出生时间 / 期望字数&lt;br&gt;参考体系多选 / 数量 / 小名" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="558" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="b4" value="关键节点弹交互卡&lt;br&gt;临时禁用输入框" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="688" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="b5" value="消息已含代码推算结果？" style="rhombus;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="818" width="210" height="92" as="geometry"/></mxCell>
-        <mxCell id="b6" value="前端 chart API 或&lt;br&gt;sys.baby_name_chart" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#E8EEF9;strokeColor=#4D6FA9;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="948" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="b7" value="干支 / 五行 / 星座 / 生肖&lt;br&gt;/ 笔画（严格程序计算）" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="1078" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="b8" value="工具失败时如实说明&lt;br&gt;禁止猜测填补" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="1208" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="b9" value="复述关键结论&lt;br&gt;喜用五行 / 生肖宜用字根" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F8CECC;strokeColor=#B85450;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="1338" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c0" value="第三步：生成候选名&lt;br&gt;默认 20 个（5~30 可调）" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="168" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c1" value="避讳字 / 风格偏好&lt;br&gt;读音 / 生僻字校验" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="298" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c2" value="可选：同步推荐小名&lt;br&gt;（默认不推荐）" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="428" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c3" value="第四步：sys.baby_name_sancai&lt;br&gt;三才五格评分" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#E8EEF9;strokeColor=#4D6FA9;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="558" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c4" value="按综合分排序&lt;br&gt;取前 8 个最终推荐" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="688" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c5" value="第五步：Markdown 输出&lt;br&gt;信息简表 + 推荐表" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="818" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c6" value="附小名表（如用户要求）&lt;br&gt;与大名/五行呼应" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="948" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c7" value="文化参考声明&lt;br&gt;不承诺决定命运" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="1078" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c8" value="可继续换风格 / 加字再生成&lt;br&gt;再次进入对话循环" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="1208" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c9" value="结果展示 / 保存" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F8CECC;strokeColor=#B85450;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="1338" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="edg3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="b0" target="b1"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="b1" target="b2"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="b2" target="b3"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="b3" target="b4"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="b4" target="b5"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg8" value="否：必须调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="b5" target="b6"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg9" value="是：直接采用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="b5" target="b7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="b6" target="b7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="b7" target="b8"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="b8" target="b9"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg13" value="进入生成" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="b9" target="c0"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg14" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c0" target="c1"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c1" target="c2"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg16" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c2" target="c3"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg17" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c3" target="c4"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg18" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c4" target="c5"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg19" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c5" target="c6"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg20" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c6" target="c7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg21" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c7" target="c8"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg22" value="重新生成" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c8" target="c5"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg23" value="结束本轮" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c8" target="c9"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg24" value="评分结果" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;dashPattern=1 4;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c3" target="c5"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="note1" value="红线：干支/五行/星座/生肖/笔画/评分一律以工具结果为准，模型不得凭记忆推算；&lt;br&gt;民俗命理仅供文化参考，不宣称决定性；工具缺失时诚实说明。" style="shape=note;html=1;whiteSpace=wrap;size=12;fillColor=#FFF9C4;strokeColor=#D6B656;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1"><mxGeometry x="-270" y="1468" width="880" height="76" as="geometry"/></mxCell>
-        <mxCell id="txt25" value="图例" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;fontColor=#555555;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="40" y="1584" width="80" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb26" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=10;" vertex="1" parent="1"><mxGeometry x="90" y="1584" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt27" value="开始/入口" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="112" y="1580" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb28" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=10;" vertex="1" parent="1"><mxGeometry x="220" y="1584" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt29" value="处理步骤" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="242" y="1580" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb30" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=10;rhombus;" vertex="1" parent="1"><mxGeometry x="350" y="1584" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt31" value="判定分支" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="372" y="1580" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb32" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#E1D5E7;strokeColor=#9673A6;fontSize=10;" vertex="1" parent="1"><mxGeometry x="480" y="1584" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt33" value="数据/存储" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="502" y="1580" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb34" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=10;" vertex="1" parent="1"><mxGeometry x="610" y="1584" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt35" value="外部服务" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="632" y="1580" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb36" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#F8CECC;strokeColor=#B85450;fontSize=10;" vertex="1" parent="1"><mxGeometry x="740" y="1584" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt37" value="结束/结果" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="762" y="1580" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="txt38" value="代码入口：module_agent/service/agent.py（BABY_NAME_PROMPT）· module_agent/service/runner.py · module_life/skills/baby_name/{chart,sancai}.py · module_life/controller/baby_name.py" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#888888;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="40" y="1616" width="1700" height="22" as="geometry"/></mxCell>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="ttl" value="业务场景 · 宝宝起名对话" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=26;fontStyle=1;fontColor=#0F172A;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="40" y="28" width="1400" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="sub" value="对话式信息收集 → 固定规则推算（static Skill）→ 候选名生成 → 三才五格评分 → 推荐输出" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=13;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="40" y="72" width="1500" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="ph0" value="① 对话引导与信息收集" style="rounded=1;arcSize=6;html=1;whiteSpace=wrap;fillColor=#F8FAFC;strokeColor=#CBD5E1;verticalAlign=top;align=left;spacingLeft=16;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="136" width="314" height="422" as="geometry" />
+        </mxCell>
+        <mxCell id="ph1" value="② 固定规则推算（static Skill）" style="rounded=1;arcSize=6;html=1;whiteSpace=wrap;fillColor=#F8FAFC;strokeColor=#CBD5E1;verticalAlign=top;align=left;spacingLeft=16;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="410" y="136" width="334" height="376" as="geometry" />
+        </mxCell>
+        <mxCell id="ph2" value="③ 候选生成与输出" style="rounded=1;arcSize=6;html=1;whiteSpace=wrap;fillColor=#F8FAFC;strokeColor=#CBD5E1;verticalAlign=top;align=left;spacingLeft=16;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="800" y="136" width="334" height="436" as="geometry" />
+        </mxCell>
+        <mxCell id="note0" value="红线：干支/五行/星座/生肖/笔画/评分一律以工具结果为准，模型不得凭记忆推算；民俗命理仅供文化参考，不宣称决定性；工具缺失时诚实说明。" style="shape=note;html=1;whiteSpace=wrap;size=12;fillColor=#FFFBEB;strokeColor=#D97706;fontSize=11;align=left;spacingLeft=8;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="40" y="594" width="960" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="lg0" value="" style="rounded=1;html=1;fillColor=#F0FDF4;strokeColor=#16A34A;" vertex="1" parent="1">
+          <mxGeometry x="44" y="672" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt0" value="开始/结束" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="70" y="668" width="76" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg1" value="" style="rounded=1;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;" vertex="1" parent="1">
+          <mxGeometry x="160" y="672" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt1" value="处理步骤" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="186" y="668" width="64" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg2" value="" style="rounded=1;html=1;fillColor=#2563EB;strokeColor=#2563EB;" vertex="1" parent="1">
+          <mxGeometry x="264" y="672" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt2" value="关键节点" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="290" y="668" width="64" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg3" value="" style="rounded=1;html=1;fillColor=#FFFBEB;strokeColor=#D97706;" vertex="1" parent="1">
+          <mxGeometry x="368" y="672" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt3" value="判定分支" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="394" y="668" width="64" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg4" value="" style="rounded=1;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;" vertex="1" parent="1">
+          <mxGeometry x="472" y="672" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt4" value="数据/存储" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="498" y="668" width="76" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg5" value="" style="rounded=1;html=1;fillColor=#FFF7ED;strokeColor=#EA580C;" vertex="1" parent="1">
+          <mxGeometry x="588" y="672" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt5" value="外部/异步" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="614" y="668" width="76" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lge" value="蓝实线＝主链路　·　灰实线＝一般流程　·　灰虚线＝异步/可选　·　红虚线＝异常/降级" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="44" y="696" width="900" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="code" value="代码入口：module_agent/service/agent.py（BABY_NAME_PROMPT）· module_agent/service/runner.py · module_life/skills/baby_name/{chart,sancai}.py · module_life/controller/baby_name.py" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#94A3B8;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="44" y="720" width="1192" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="n1" value="&lt;b&gt;宝宝起名入口&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;空态功能卡片 / BabyNameForm · agent_id=baby_name_agent&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="97" y="188" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="&lt;b&gt;第一步 · 收集基础信息&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;姓氏 / 性别 / 公历生日&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="72" y="274" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="&lt;b&gt;收集偏好与要求&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;出生时间/期望字数/参考体系/数量/小名&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="72" y="370" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="&lt;b&gt;关键节点交互卡&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;临时禁用输入框&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="72" y="466" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="&lt;b&gt;消息已含代码推算结果？&lt;/b&gt;" style="rhombus;html=1;whiteSpace=wrap;fillColor=#FFFBEB;strokeColor=#D97706;strokeWidth=1.5;fontSize=12;fontStyle=1;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="462" y="188" width="230" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="n6" value="&lt;b&gt;sys.baby_name_chart&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#BFDBFE;margin-top:2px&quot;&gt;前端 chart API / Skill · 干支/五行/星座/生肖/笔画 程序计算&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#2563EB;strokeColor=none;fontSize=13;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="442" y="310" width="270" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n7" value="&lt;b&gt;复述关键结论&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;喜用五行 · 生肖宜用字根 · 工具失败如实说明&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="452" y="420" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="n8" value="&lt;b&gt;第三步 · 生成候选名&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;默认 20 个（5~30 可调）· 避讳字/读音/生僻字校验&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="842" y="188" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="n9" value="&lt;b&gt;sys.baby_name_sancai&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#BFDBFE;margin-top:2px&quot;&gt;第四步 · 三才五格评分 · 综合分排序取前 8&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#2563EB;strokeColor=none;fontSize=13;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="832" y="284" width="270" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n10" value="&lt;b&gt;第五步 · Markdown 输出&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;信息简表+推荐表 · 小名表按需（默认不推荐）· 文化参考声明&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="842" y="394" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="n11" value="&lt;b&gt;结果展示 / 保存&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;可换风格 / 加字再生成&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="867" y="490" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n1" target="n2">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n2" target="n3">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n3" target="n4">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n4" target="n5">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e4" value="否：必须调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n5" target="n6">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e5" value="是：直接采用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#94A3B8;strokeWidth=1.5;fontSize=11;fontColor=#475569;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n5" target="n7">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n6" target="n7">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e7" value="进入生成" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n7" target="n8">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n8" target="n9">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e9" value="评分 · 排序取前 8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n9" target="n10">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n10" target="n11">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e11" value="换风格 / 加字再生成" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#94A3B8;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=11;fontColor=#475569;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n11" target="n2">
+          <mxGeometry relative="1" />
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>

@@ -8,7 +8,7 @@
 """
 from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class SettingsGroup(BaseModel):
@@ -231,6 +231,61 @@ class WebSearchSettings(SettingsGroup):
     _secret_fields = frozenset({"tavily.api_key", "firecrawl.api_key", "anysearch.api_key"})
 
 
+# ############################# 脚本沙箱 #############################
+class E2BSandboxSettings(SettingsGroup):
+    """E2B 云沙箱子配置(隔离 microVM; 密钥路径在顶层组声明为 e2b.api_key)"""
+
+    api_key: str = Field("", title="API Key", description="https://e2b.dev 注册获取; 为空则该后端不可用")
+    domain: str = Field("", title="Domain", description="自托管/区域接入点域名; 为空使用官方云")
+    template: str = Field("code-interpreter", title="沙箱模板")
+    timeout_s: int = Field(
+        120, ge=10, le=900, title="远端等待上限(秒)", description="含创建/上传/执行的单次总等待, 超时销毁沙箱"
+    )
+
+
+class SandboxSettings(SettingsGroup):
+    _group = "sandbox"
+    _name = "脚本沙箱"
+    _description = (
+        "Agent 思维运行时(sys.code_exec)与脚本类 Skill 的代码执行后端: E2B 云沙箱(隔离 microVM) → "
+        "本地临时目录(零依赖兜底); 远端不可用或不支持当前脚本时显式回退本地, 变更即时生效"
+    )
+
+    backend: Literal["e2b", "local"] = Field(
+        "e2b", title="沙箱后端",
+        description="e2b=E2B 云沙箱(需 API Key, 强隔离) / local=本地一次性临时目录子进程(零依赖兜底)",
+    )
+    fallback_to_local: bool = Field(
+        True, title="不可用时回退本地",
+        description="所选后端不可用或不支持该脚本语言/伴随文件时回退 local 执行(结果与状态接口标注 fallback)",
+    )
+    timeout_s: int = Field(60, ge=1, le=600, title="执行硬超时(秒)")
+    max_output_kb: int = Field(1024, ge=16, le=8192, title="输出上限(KB)", description="stdout+stderr 合计上限")
+    max_concurrency: int = Field(
+        2, ge=1, le=16, title="本地并发上限",
+        description="同时在跑的本地沙箱进程数上限, 防止批量脚本拖垮异步服务",
+    )
+    session_ttl_s: int = Field(
+        1800, ge=60, le=28800, title="会话闲置回收(秒)",
+        description="会话式工作区(同一对话多步脚本)闲置超过该时长自动关闭",
+    )
+    max_sessions: int = Field(
+        8, ge=1, le=64, title="会话数上限", description="超限时按最久未用淘汰(先关工作区再建新会话)"
+    )
+    max_workspace_mb: int = Field(
+        64, ge=1, le=1024, title="工作区容量上限(MB)", description="单会话工作区文件总量建议上限(超限告警)"
+    )
+    e2b: E2BSandboxSettings = Field(default_factory=E2BSandboxSettings, title="E2B 配置")
+
+    _secret_fields = frozenset({"e2b.api_key"})
+
+    @field_validator("backend", mode="before")
+    @classmethod
+    def _legacy_backend(cls, value):
+        """历史值兼容: 早期草稿的 langgraph(Pyodide) 后端已下线, 落库旧值按本地兜底执行"""
+        return "local" if value == "langgraph" else value
+
+
 class LoginSecuritySettings(SettingsGroup):
     _group = "login_security"
     _name = "登录安全"
@@ -304,6 +359,7 @@ GROUPS: list[type[SettingsGroup]] = [
     TasksSettings,
     WebSearchSettings,
     ParserSettings,
+    SandboxSettings,
     LoginSecuritySettings,
     AuditSettings,
     AdminSettings,

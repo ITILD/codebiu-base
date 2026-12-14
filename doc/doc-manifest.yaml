@@ -4,7 +4,7 @@
 # 维护：新增/移动文档、新增模块、接口/表/权限/配置变化时同步更新。
 
 version: 1
-updated: "2026-12-03"
+updated: "2026-12-14"
 ai_entry: README_AI.md
 authority: doc/README.md
 skills_dir: doc/05-开发skill
@@ -183,6 +183,15 @@ code_sync:
   - code: code/backend/server_py/src/module_ai
     docs: [doc/02-设计文档/04-AI能力平台架构设计.md, code/backend/server_py/doc/README.md]
     triggers: [model-change, provider-change, static-func-change]
+  - code: code/backend/server_py/src/module_sandbox
+    docs: [doc/02-设计文档/04-AI能力平台架构设计.md, doc/02-设计文档/requirements/REQ-020-通用沙箱能力.md, code/backend/server_py/doc/dev/02-目录结构.md, code/backend/server_py/doc/dev/03-配置与初始化.md, doc/02-设计文档/03-权限设计.md]
+    triggers: [sandbox-backend-change, sandbox-session-change, config-key-change, permission-change]
+  - code: code/backend/server_py/src/module_agent/skills/builtin/code_exec.py
+    docs: [doc/02-设计文档/04-AI能力平台架构设计.md, doc/02-设计文档/requirements/REQ-020-通用沙箱能力.md]
+    triggers: [skill-manifest-change, sandbox-session-change]
+  - code: code/backend/server_py/src/module_rag/controller/rag_chat.py
+    docs: [doc/02-设计文档/04-AI能力平台架构设计.md, doc/02-设计文档/requirements/REQ-020-通用沙箱能力.md]
+    triggers: [router-change, sandbox-session-change]
   - code: code/backend/server_py/src/common/config/lifespan.py
     docs: [code/backend/server_py/doc/dev/03-配置与初始化.md, deveops/运维手册/配置与数据库初始化.md]
     triggers: [startup-order-change, seed-change]

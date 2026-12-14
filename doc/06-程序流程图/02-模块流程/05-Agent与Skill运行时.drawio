@@ -1,97 +1,160 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<mxfile host="app.diagrams.net" agent="codebiu-doc" version="24.7.17">
+<?xml version='1.0' encoding='UTF-8'?>
+<mxfile host="app.diagrams.net" agent="codebiu-doc-ppt" version="24.7.17">
   <diagram id="page-1" name="模块流程 · Agent 与 Skill 运行时">
-    <mxGraphModel dx="1820" dy="1752" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1820" pageHeight="1752" math="0" shadow="0">
+    <mxGraphModel dx="1692" dy="1096" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1692" pageHeight="1096" math="0" shadow="0">
       <root>
-        <mxCell id="0"/>
-        <mxCell id="1" parent="0"/>
-        <mxCell id="txt1" value="模块流程 · Agent 与 Skill 运行时" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=22;fontColor=#1F2A37;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="40" y="26" width="1200" height="34" as="geometry"/></mxCell>
-        <mxCell id="txt2" value="module_agent：SkillRuntime 统一调用、Agent 对话（有界 ReAct / 五拍）、Agent Job 编排（fan_out / depends_on / skip_if）" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="40" y="66" width="1500" height="26" as="geometry"/></mxCell>
-        <mxCell id="g1" value="SkillRuntime（三条入口共用）" style="swimlane;html=1;rounded=1;arcSize=2;startSize=28;fillColor=#F7F9FC;strokeColor=#AAB4C4;fontSize=12;fontStyle=1;fontColor=#334155;verticalAlign=top;collapsible=0;" vertex="1" parent="1"><mxGeometry x="28" y="134" width="242" height="1282" as="geometry"/></mxCell>
-        <mxCell id="g2" value="Agent 对话（ai_agent）" style="swimlane;html=1;rounded=1;arcSize=2;startSize=28;fillColor=#F4F8FE;strokeColor=#AAB4C4;fontSize=12;fontStyle=1;fontColor=#334155;verticalAlign=top;collapsible=0;" vertex="1" parent="1"><mxGeometry x="288" y="134" width="242" height="1282" as="geometry"/></mxCell>
-        <mxCell id="g3" value="Agent Job（static_agent 批处理）" style="swimlane;html=1;rounded=1;arcSize=2;startSize=28;fillColor=#F6FBF4;strokeColor=#AAB4C4;fontSize=12;fontStyle=1;fontColor=#334155;verticalAlign=top;collapsible=0;" vertex="1" parent="1"><mxGeometry x="548" y="134" width="242" height="1282" as="geometry"/></mxCell>
-        <mxCell id="s0" value="invoke(skill_key, input, ctx, mode)" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="168" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="s1" value="解析 Manifest&lt;br&gt;会话内固定版本快照" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="298" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="s2" value="幂等指纹&lt;br&gt;idempotency.keys → hash" style="rhombus;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="428" width="210" height="92" as="geometry"/></mxCell>
-        <mxCell id="s3" value="命中可复用 invocation&lt;br&gt;直接返回已有结果" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="558" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="s4" value="能力解析&lt;br&gt;required / optional / alternatives" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="688" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="s5" value="必需能力缺失？&lt;br&gt;CapabilityMissingError" style="rhombus;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="818" width="210" height="92" as="geometry"/></mxCell>
-        <mxCell id="s6" value="decide_mode&lt;br&gt;声明 → batch → 输入规模 → inline" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="948" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="s7" value="inline：进程内执行&lt;br&gt;硬超时（默认 60s）" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="1078" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="s8" value="queued：invocation pending&lt;br&gt;→ task_queue → Celery" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="1208" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="s9" value="写 skill_invocation&lt;br&gt;统一信封 + error_class" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F8CECC;strokeColor=#B85450;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="1338" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="a0" value="POST /agent/chat/{conversation}" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="168" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="a1" value="解析 Agent&lt;br&gt;用户可见性校验" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="298" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="a2" value="用户消息落库&lt;br&gt;加载历史（最近 N 条）" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="428" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="a3" value="解析对话模型&lt;br&gt;绑定失效 → 公共模型 + STATUS" style="rhombus;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="558" width="210" height="92" as="geometry"/></mxCell>
-        <mxCell id="a4" value="构建工具 ToolGate&lt;br&gt;能力 / 特性 / 会话熔断" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="688" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="a5" value="execution_strategy" style="rhombus;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="818" width="210" height="92" as="geometry"/></mxCell>
-        <mxCell id="a6" value="plan_execute → 五拍&lt;br&gt;PlanExecutor（清单/交卷/验收）" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="948" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="a7" value="react / direct → 有界循环&lt;br&gt;轮次/模型/工具/墙钟预算" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="1078" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="a8" value="回答节点在循环外&lt;br&gt;流式输出 + 过程事件" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="1208" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="a9" value="持久化助手消息&lt;br&gt;blocks 过程区块" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F8CECC;strokeColor=#B85450;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="1338" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="j0" value="submit(job_key, input)&lt;br&gt;agent_job_run 去重" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="168" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="j1" value="创建 job_run&lt;br&gt;状态 pending + 指纹" style="shape=cylinder3;html=1;whiteSpace=wrap;boundedLbl=1;backgroundOutline=1;fillColor=#E1D5E7;strokeColor=#9673A6;fontSize=11;" vertex="1" parent="1"><mxGeometry x="585" y="298" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="j2" value="投递 task_queue / worker&lt;br&gt;（queued）" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="428" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="j3" value="按 steps 构建 LangGraph&lt;br&gt;when / fan_out / depends_on" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="558" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="j4" value="展开项过滤 skip_if&lt;br&gt;（如 degraded 不入库）" style="rhombus;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="688" width="210" height="92" as="geometry"/></mxCell>
-        <mxCell id="j5" value="逐项 invoke Skill&lt;br&gt;worker 内 inline 长超时" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="818" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="j6" value="步骤状态 / checkpoint&lt;br&gt;落 agent_job_run" style="shape=cylinder3;html=1;whiteSpace=wrap;boundedLbl=1;backgroundOutline=1;fillColor=#E1D5E7;strokeColor=#9673A6;fontSize=11;" vertex="1" parent="1"><mxGeometry x="585" y="948" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="j7" value="聚合进度 → task_queue&lt;br&gt;完成数 / 总数" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="1078" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="j8" value="失败策略&lt;br&gt;collect 或 fail_fast" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="1208" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="j9" value="job 完成 / 可断点续跑&lt;br&gt;resume(job_run_id)" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F8CECC;strokeColor=#B85450;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="1338" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="edg3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="s0" target="s1"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="s1" target="s2"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg5" value="命中" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="s2" target="s3"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg6" value="未命中" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="s2" target="s4"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg7" value="直接返回" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="s3" target="s9"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="s4" target="s5"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg9" value="是：失败信封" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;strokeWidth=1;strokeColor=#B85450;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="s5" target="s9"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg10" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="s5" target="s6"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg11" value="inline" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="s6" target="s7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg12" value="queued" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="s6" target="s8"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="s7" target="s9"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg14" value="返回句柄" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="s8" target="s9"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="a0" target="a1"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg16" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="a1" target="a2"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg17" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="a2" target="a3"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg18" value="有模型" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="a3" target="a4"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg19" value="无模型：报错" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;strokeWidth=1;strokeColor=#B85450;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="a3" target="a9"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg20" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="a4" target="a5"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg21" value="plan_execute" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="a5" target="a6"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg22" value="react / direct" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="a5" target="a7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg23" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="a6" target="a8"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg24" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="a7" target="a8"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg25" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="a8" target="a9"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg26" value="工具内部调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;dashPattern=1 4;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="a7" target="s0"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg27" value="工具内部调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;dashPattern=1 4;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="a6" target="s0"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg28" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="j0" target="j1"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg29" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="j1" target="j2"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg30" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="j2" target="j3"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg31" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="j3" target="j4"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg32" value="保留" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="j4" target="j5"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg33" value="跳过并记录" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="j4" target="j7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg34" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="j5" target="j6"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg35" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="j6" target="j7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg36" value="有空结果" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="j7" target="j8"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg37" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="j8" target="j9"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg38" value="全部完成" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="j7" target="j9"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg39" value="同一运行时" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#5B8C5A;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="j5" target="s0"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="note1" value="不变量：Agent → Skill → Model(可选)，Skill 不互相调、Agent 不调 Agent；&lt;br&gt;inline 与 queued 共用同一 Skill 实现，queued 必须先落 task_queue 再投递；&lt;br&gt;所有调用写 skill_invocation，失败必带 error_class。" style="shape=note;html=1;whiteSpace=wrap;size=12;fillColor=#FFF9C4;strokeColor=#D6B656;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1"><mxGeometry x="-270" y="1468" width="880" height="90" as="geometry"/></mxCell>
-        <mxCell id="txt40" value="图例" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;fontColor=#555555;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="40" y="1598" width="80" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb41" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=10;" vertex="1" parent="1"><mxGeometry x="90" y="1598" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt42" value="开始/入口" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="112" y="1594" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb43" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=10;" vertex="1" parent="1"><mxGeometry x="220" y="1598" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt44" value="处理步骤" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="242" y="1594" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb45" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=10;rhombus;" vertex="1" parent="1"><mxGeometry x="350" y="1598" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt46" value="判定分支" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="372" y="1594" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb47" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#E1D5E7;strokeColor=#9673A6;fontSize=10;" vertex="1" parent="1"><mxGeometry x="480" y="1598" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt48" value="数据/存储" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="502" y="1594" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb49" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=10;" vertex="1" parent="1"><mxGeometry x="610" y="1598" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt50" value="外部服务" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="632" y="1594" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb51" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#F8CECC;strokeColor=#B85450;fontSize=10;" vertex="1" parent="1"><mxGeometry x="740" y="1598" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt52" value="结束/结果" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="762" y="1594" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="txt53" value="代码入口：module_agent/service/{skill_runtime,runner,agent_planner,acceptance,mode_policy,agent_job}.py · agents/{builtin,kb_ingest,ops}.py · skills/{registry,adapter}.py" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#888888;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="40" y="1630" width="1700" height="22" as="geometry"/></mxCell>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="ttl" value="模块流程 · Agent 与 Skill 运行时" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=26;fontStyle=1;fontColor=#0F172A;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="40" y="28" width="1400" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="sub" value="module_agent：SkillRuntime 统一调用、Agent 对话（有界 ReAct / 五拍）、Agent Job 编排（fan_out / depends_on / skip_if）" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=13;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="40" y="72" width="1500" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="ph0" value="① SkillRuntime（三条入口共用）" style="rounded=1;arcSize=6;html=1;whiteSpace=wrap;fillColor=#F8FAFC;strokeColor=#CBD5E1;verticalAlign=top;align=left;spacingLeft=16;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="136" width="500" height="644" as="geometry" />
+        </mxCell>
+        <mxCell id="ph1" value="② Agent 对话（ai_agent）" style="rounded=1;arcSize=6;html=1;whiteSpace=wrap;fillColor=#F8FAFC;strokeColor=#CBD5E1;verticalAlign=top;align=left;spacingLeft=16;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="596" y="136" width="500" height="426" as="geometry" />
+        </mxCell>
+        <mxCell id="ph2" value="③ Agent Job（static_agent 批处理）" style="rounded=1;arcSize=6;html=1;whiteSpace=wrap;fillColor=#F8FAFC;strokeColor=#CBD5E1;verticalAlign=top;align=left;spacingLeft=16;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1152" y="136" width="500" height="412" as="geometry" />
+        </mxCell>
+        <mxCell id="note0" value="不变量：Agent → Skill → Model(可选)，Skill 不互相调、Agent 不调 Agent；inline 与 queued 共用同一 Skill 实现，queued 必须先落 task_queue 再投递。" style="shape=note;html=1;whiteSpace=wrap;size=12;fillColor=#FFFBEB;strokeColor=#D97706;fontSize=11;align=left;spacingLeft=8;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="40" y="802" width="960" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="note1" value="运行时档位 runtime = fast / thinking / expert（旧 deep 归一化为 expert）；幂等指纹 = idempotency.keys → hash，Manifest 会话内固定版本快照；所有调用写 skill_invocation，失败必带 error_class。" style="shape=note;html=1;whiteSpace=wrap;size=12;fillColor=#FFFBEB;strokeColor=#D97706;fontSize=11;align=left;spacingLeft=8;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="40" y="894" width="960" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="lg0" value="" style="rounded=1;html=1;fillColor=#F0FDF4;strokeColor=#16A34A;" vertex="1" parent="1">
+          <mxGeometry x="44" y="992" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt0" value="开始/结束" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="70" y="988" width="76" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg1" value="" style="rounded=1;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;" vertex="1" parent="1">
+          <mxGeometry x="160" y="992" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt1" value="处理步骤" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="186" y="988" width="64" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg2" value="" style="rounded=1;html=1;fillColor=#2563EB;strokeColor=#2563EB;" vertex="1" parent="1">
+          <mxGeometry x="264" y="992" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt2" value="关键节点" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="290" y="988" width="64" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg3" value="" style="rounded=1;html=1;fillColor=#FFFBEB;strokeColor=#D97706;" vertex="1" parent="1">
+          <mxGeometry x="368" y="992" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt3" value="判定分支" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="394" y="988" width="64" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg4" value="" style="rounded=1;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;" vertex="1" parent="1">
+          <mxGeometry x="472" y="992" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt4" value="数据/存储" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="498" y="988" width="76" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg5" value="" style="rounded=1;html=1;fillColor=#FFF7ED;strokeColor=#EA580C;" vertex="1" parent="1">
+          <mxGeometry x="588" y="992" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt5" value="外部/异步" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="614" y="988" width="76" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lge" value="蓝实线＝主链路　·　灰实线＝一般流程　·　灰虚线＝异步/可选　·　红虚线＝异常/降级" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="44" y="1016" width="900" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="code" value="代码入口：module_agent/service/{skill_runtime,runner,agent_planner,acceptance,mode_policy,agent_job}.py · agents/{builtin,kb_ingest,ops}.py · skills/{registry,adapter}.py" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#94A3B8;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="44" y="1040" width="1564" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" value="&lt;b&gt;SkillRuntime.invoke()&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;skill_key · input · ctx 统一入口&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="190" y="188" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="s2" value="&lt;b&gt;幂等指纹命中？&lt;/b&gt;" style="rhombus;html=1;whiteSpace=wrap;fillColor=#FFFBEB;strokeColor=#D97706;strokeWidth=1.5;fontSize=12;fontStyle=1;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="175" y="274" width="230" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" value="&lt;b&gt;能力解析&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;required / optional / alternatives&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="165" y="396" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="s4" value="&lt;b&gt;decide_mode 执行路由&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#BFDBFE;margin-top:2px&quot;&gt;声明 → batch → 输入规模&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#2563EB;strokeColor=none;fontSize=13;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="155" y="492" width="270" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="s5" value="&lt;b&gt;inline / queued 执行&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;inline 硬超时 60s · queued → task_queue / Celery&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;dashed=1;dashPattern=6 4;fillColor=#FFF7ED;strokeColor=#EA580C;strokeWidth=1.5;fontSize=12;fontColor=#7C2D12;" vertex="1" parent="1">
+          <mxGeometry x="165" y="602" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="s6" value="&lt;b&gt;写 skill_invocation&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;统一信封 · 失败必带 error_class&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="190" y="698" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="a1" value="&lt;b&gt;POST /agent/chat/{conversation}&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;解析 Agent · 消息落库 · ToolGate 网关&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="746" y="188" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="a2" value="&lt;b&gt;解析对话模型&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;绑定失效 → 公共模型 + STATUS 提示&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="721" y="274" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="a3" value="&lt;b&gt;五拍 / 有界 ReAct&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#BFDBFE;margin-top:2px&quot;&gt;runtime fast/thinking/expert · 轮次与墙钟预算&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#2563EB;strokeColor=none;fontSize=13;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="711" y="370" width="270" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="a4" value="&lt;b&gt;流式回答 · blocks 持久化&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;回答节点在循环外 · 过程事件&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="746" y="480" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="j1" value="&lt;b&gt;submit(job_key, input)&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;agent_job_run 指纹去重&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="1302" y="188" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="j2" value="&lt;b&gt;agent_job_run&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;pending · 步骤状态 · checkpoint&lt;/div&gt;" style="shape=cylinder3;html=1;whiteSpace=wrap;boundedLbl=1;backgroundOutline=1;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=1.5;fontSize=12;fontColor=#4C1D95;" vertex="1" parent="1">
+          <mxGeometry x="1277" y="274" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="j3" value="&lt;b&gt;steps 图 · 逐项 invoke&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;LangGraph fan_out / depends_on / skip_if&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="1277" y="370" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="j4" value="&lt;b&gt;完成 / resume&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;collect / fail_fast · 断点续跑&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="1302" y="466" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="s1" target="s2">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e1" value="未命中" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="s2" target="s3">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e2" value="命中 → 复用 invocation 结果" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#94A3B8;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=11;fontColor=#475569;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="s2" target="s6">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e3" value="必需能力齐备" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="s3" target="s4">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e4" value="必需缺失 → CapabilityMissingError" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#DC2626;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=11;fontColor=#B91C1C;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="s3" target="s6">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e5" value="inline / queued" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="s4" target="s5">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="s5" target="s6">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="a1" target="a2">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="a2" target="a3">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="a3" target="a4">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e10" value="工具调用走 SkillRuntime" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#94A3B8;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=11;fontColor=#475569;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="a3" target="s1">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="j1" target="j2">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="j2" target="j3">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e13" value="聚合进度 · collect / fail_fast" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="j3" target="j4">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e14" value="同一 SkillRuntime" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#94A3B8;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=11;fontColor=#475569;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="j3" target="s1">
+          <mxGeometry relative="1" />
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>

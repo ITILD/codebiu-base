@@ -144,6 +144,8 @@ class RagChatState(MessagesState):
     temp_kb_id: str
     # 本轮消息附件文件名: 非空时优先定向检索问答知识库, 保证上传文件必被召回
     attachment_names: list[str]
+    # 附件原文件投放会话沙箱工作区的结果({seeded, files}); 快速运行时也投放, 后续轮次可续处理
+    attachment_workspace: dict
     user_id: str
     rag_help_info: RagHelpInfo | None
     knowledge_context_list: list[ProjectDocumentChunkSearchResponse] | None

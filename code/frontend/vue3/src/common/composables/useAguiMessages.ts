@@ -17,6 +17,7 @@ import {
   type AguiEvent,
   type InteractionSpec,
   type MessageInteraction,
+  type SandboxFileInfo,
 } from '@/common/types/agui'
 import type { MessageBlock } from '@/common/types/chat'
 import { StreamEventType } from '@/common/types/chat'
@@ -34,6 +35,7 @@ const INTENT_STEP = 'intent_analysis'
  * - CUSTOM rag.intent_result    → 分析结论块(含结构化 data)
  * - TOOL_CALL_START/ARGS/RESULT → 检索块(RESULT 结构化 results 写入 data)
  * - CUSTOM rag.interaction      → 交互卡片(interactions)
+ * - CUSTOM rag.file_gen         → 产物下载卡片块(FILE_GEN + data.files)
  * - RUN_ERROR                   → error + 错误块
  * - STEP_STARTED                → currentStep(供思考块归属节点)
  */
@@ -165,6 +167,17 @@ class AguiMessageAggregator {
       const reason = String(value.reason || '')
       if (reason) {
         this.appendBlock(StreamEventType.MODE_DECISION, this.currentStep, reason, value)
+      }
+    } else if (name === AGUI_CUSTOM_NAME.FILE_GEN) {
+      // 沙箱产物回传(FEAT-SANDBOX-001): 文件清单块, 由 FileDeliverables 渲染下载卡片
+      const files = (Array.isArray(value.files) ? value.files : []) as SandboxFileInfo[]
+      if (files.length) {
+        this.appendBlock(
+          StreamEventType.FILE_GEN,
+          this.currentStep,
+          String(value.message || ''),
+          { files }
+        )
       }
     } else if (name === AGUI_CUSTOM_NAME.PLAN_UPDATE) {
       // 任务清单(REQ-002 §6.2): 单例块, 全量替换 data; run_id 供断线兜底

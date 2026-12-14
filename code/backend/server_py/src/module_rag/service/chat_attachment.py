@@ -8,6 +8,7 @@ RagChatService 自动并入本轮检索范围。
 
 import logging
 import os
+import re
 
 from sqlalchemy.exc import IntegrityError
 
@@ -186,3 +187,105 @@ class ChatAttachmentService:
         """同名文件加序号: 报告.pdf → 报告 (2).pdf"""
         stem, ext = os.path.splitext(filename)
         return f"{stem} ({number}){ext}"
+
+
+# ── 附件原文件投放沙箱工作区(思维/专家运行时用 sys.code_exec 处理图像等二进制附件) ──
+SANDBOX_ATTACHMENT_DIR = "attachments"
+#: 单文件投放上限(超过则不投放, 避免把大文件整体搬进沙箱工作区)
+_SANDBOX_MAX_FILE_BYTES = 32 * 1024 * 1024
+_UNSAFE_NAME_CHARS = re.compile(r"[^\w.\-()\[\]\u4e00-\u9fff ]")
+
+
+def _safe_attachment_name(name: str) -> str:
+    """附件名规范化: 仅取基名并替换路径分隔符等危险字符(防越界/注入)"""
+    base = os.path.basename((name or "").replace("\\", "/")).strip()
+    base = _UNSAFE_NAME_CHARS.sub("_", base).strip(". ") or "attachment"
+    return base[:120]
+
+
+async def prepare_conversation_workspace(
+    user_id: str,
+    conversation_id: str,
+    attachment_names: list[str],
+) -> dict:
+    """把本轮附件原文件投放进会话沙箱工作区, 返回投放结果与工作区文件清单
+
+    沙箱模块是平台能力, 问答只是消费者: 附件已入库临时知识库, 这里按文件名取回原文件
+    字节写入 `<会话工作区>/attachments/`, 思维/专家运行时的 sys.code_exec 即可直接读取
+    (图像二值化等 CV 处理、pptx 读取修改都基于同一工作区, 多轮对话天然续跑)。
+    沙箱不可用 / 找不到原文件时静默跳过, 不影响问答主链路。
+
+    :param user_id: 当前用户ID
+    :param conversation_id: 会话ID(工作区键 agent-<conversation_id>)
+    :param attachment_names: 本轮附件文件名(与上传时一致)
+    :return: {"seeded": [{"name","path","bytes"}], "files": [工作区相对路径]}
+    """
+    empty = {"seeded": [], "files": []}
+    if not conversation_id:
+        return empty
+    session_id = f"agent-{conversation_id}"
+    try:
+        from module_sandbox import get_manager
+
+        manager = get_manager()
+        if not await manager.ready():
+            return empty
+    except Exception as e:  # noqa: BLE001 - 沙箱不可用不影响问答
+        logger.debug(f"沙箱不可用, 跳过附件投放: {e}")
+        return empty
+
+    seeded: list[dict] = []
+    if attachment_names:
+        try:
+            seeded = await _seed_attachments(user_id, session_id, attachment_names)
+        except Exception as e:  # noqa: BLE001 - 投放失败仅告警
+            logger.warning(f"附件投放沙箱工作区失败: {e}")
+            seeded = []
+
+    files: list[str] = []
+    try:
+        session = await manager.get_session(session_id)
+        files = [info.path for info in (await session.list_files())[:40]]
+    except Exception:  # noqa: BLE001 - 会话不存在属正常(本轮无附件且从未执行)
+        files = []
+    return {"seeded": seeded, "files": files}
+
+
+async def _seed_attachments(user_id: str, session_id: str, attachment_names: list[str]) -> list[dict]:
+    """按文件名从临时知识库取回原文件字节 → 写入会话工作区 attachments/"""
+    kb = await get_temp_kb(user_id)
+    if kb is None:
+        return []
+    from module_rag.dao.project_document import ProjectDocumentDao
+
+    documents = await ProjectDocumentDao().list_all_by_project(kb.id)
+    by_name: dict[str, ProjectDocument] = {}
+    for doc in documents:
+        by_name.setdefault(doc.name, doc)
+
+    from module_file.service.filesystem import FileService
+    from module_sandbox import get_manager
+
+    file_service = FileService()
+    payload: dict[str, bytes] = {}
+    seeded: list[dict] = []
+    for name in attachment_names:
+        doc = by_name.get(name)
+        if doc is None or not doc.entry_id:
+            continue
+        try:
+            data = await file_service.read_file_bytes(doc.entry_id)
+        except Exception as e:  # noqa: BLE001 - 单个附件不可读不影响其它附件
+            logger.warning(f"读取附件原文件失败 {name}: {e}")
+            continue
+        if len(data) > _SANDBOX_MAX_FILE_BYTES:
+            logger.warning(f"附件超过沙箱投放上限({_SANDBOX_MAX_FILE_BYTES // 1024 // 1024}MB): {name}")
+            continue
+        rel = f"{SANDBOX_ATTACHMENT_DIR}/{_safe_attachment_name(name)}"
+        payload[rel] = data
+        seeded.append({"name": name, "path": rel, "bytes": len(data)})
+
+    if payload:
+        session = await get_manager().open_session(session_id)
+        await session.put_files(payload)
+    return seeded

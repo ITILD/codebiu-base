@@ -52,3 +52,21 @@ async def test_real_tool_call_still_uses_tool_group():
     assert EventType.TOOL_CALL_START.value in names
     assert EventType.TOOL_CALL_RESULT.value in names
     assert EventType.CUSTOM.value not in names
+
+
+@pytest.mark.asyncio
+async def test_file_gen_becomes_custom_event():
+    """沙箱产物回传: FILE_GEN → CUSTOM(rag.file_gen), 文件清单原样下发前端下载卡片"""
+    files = [
+        {"name": "季度报告.docx", "path": "季度报告.docx", "size": 1024,
+         "url": "/rag/rag-chat/c1/sandbox-files/%E5%AD%A3%E5%BA%A6%E6%8A%A5%E5%91%8A.docx"},
+    ]
+    events = await _transform([
+        StreamOne(content="季度报告.docx", stream_event_type=StreamEventType.FILE_GEN,
+                  data={"files": files}),
+    ])
+    custom = [e for e in events if e.get("type") == EventType.CUSTOM.value]
+    assert len(custom) == 1
+    assert custom[0]["name"] == "rag.file_gen"
+    assert custom[0]["value"]["files"] == files
+    assert custom[0]["value"]["message"] == "季度报告.docx"

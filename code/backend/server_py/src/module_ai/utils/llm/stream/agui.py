@@ -102,6 +102,7 @@ __all__ = [
     "CUSTOM_NAME_INTENT_RESULT",
     "CUSTOM_NAME_INTERACTION",
     "CUSTOM_NAME_MODE_DECISION",
+    "CUSTOM_NAME_FILE_GEN",
 ]
 
 # 业务 StreamEventType → AG-UI 的自定义事件名约定
@@ -109,6 +110,7 @@ CUSTOM_NAME_STATUS = "rag.status"
 CUSTOM_NAME_INTENT_RESULT = "rag.intent_result"
 CUSTOM_NAME_INTERACTION = "rag.interaction"
 CUSTOM_NAME_MODE_DECISION = "rag.mode_decision"
+CUSTOM_NAME_FILE_GEN = "rag.file_gen"
 
 
 def encode_agui_event(event: BaseEvent) -> str:
@@ -133,6 +135,7 @@ class AguiStreamTransformer:
     - TOOL_CALL → TOOL_CALL_START/ARGS/END/RESULT(检索入参走 ARGS 增量,
       结构化 results 走 RESULT.content)
     - INTERACTION → CUSTOM(rag.interaction, 用户交互请求卡片)
+    - FILE_GEN → CUSTOM(rag.file_gen, 沙箱产物下载清单)
     - ERROR → RUN_ERROR
     """
 
@@ -278,6 +281,14 @@ class AguiStreamTransformer:
             self._close_reasoning(events)
             self._open_step(events, node_name)
             events.append(CustomEvent(name=CUSTOM_NAME_MODE_DECISION, value=value))
+
+        elif event_type == "file_gen":
+            # 沙箱产物回传: 文件清单(data.files: name/path/size/url)供前端渲染下载卡片
+            value = dict(data or {})
+            if content:
+                value.setdefault("message", content)
+            self._close_reasoning(events)
+            events.append(CustomEvent(name=CUSTOM_NAME_FILE_GEN, value=value))
 
         elif event_type == "error":
             self._errored = True

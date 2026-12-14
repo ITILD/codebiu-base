@@ -6,10 +6,13 @@
 
 - 批次 2 补充: job 运行历史列表化 + 自定义 Skill 编辑回显(详情接口回显模板原文/字段/输出格式)。
 - 批次 3 补充: 「外部能力」页签(Skill Hub 社区包 zip 导入/删除 + MCP server 登记反射注册 tools, 失败 detail 展示)、「用量统计」页签(按技能/按 job 双粒度聚合, 7/30/90 天选择器, 403 优雅降级)、技能清单补实现类型徽标(mcp_tool/python_script/script)与来源徽标(社区包/MCP)。
+- 沙箱状态条(FEAT-SANDBOX-001): 智能体编排→技能页顶部展示通用沙箱状态——生效后端标签、配置后端不可用时的回退告警、E2B/本地双后端可用性徽标、超时/输出/并发/会话概况、执行探测与通用配置入口; 数据源为独立模块 `module_sandbox` 的 `/sandbox/status` 与 `/sandbox/probe`, 无 `sandbox:session:read` 权限时整条隐藏。
+- 对话产物回传与文件视图(FEAT-SANDBOX-001): 助手消息新增「本轮生成文件」下载卡片(消费 `rag.file_gen`, 含 AI 生成网页/办公文档/图片); 对话页顶栏新增「文件」抽屉, 分组展示本会话上传附件与 AI 生成文件, 支持在线预览(网页 iframe 沙箱渲染、图片/PDF objectURL、Office/文本经 file-viewer 解析)与鉴权下载。
 
 | 功能 | 状态 | 说明 |
 | ---- | ---- | ---- |
 | 技能中心页(/agent/skills) | ✅ 已完成 | Manifest 清单(nature/能力需求/可调用标识)、input_schema 动态调试抽屉(403 优雅提示)、自定义 prompt Skill(草稿→发布→下线)、本人调用记录与详情、job 编排清单/运行详情/断点续跑 |
+| 沙箱状态条 | ✅ 已完成 | 生效后端/回退告警/E2B+本地双后端徽标/超时输出并发与会话概况/执行探测/配置入口; 数据源 `GET /sandbox/status` 与 `POST /sandbox/probe` (module_sandbox) |
 | 模型能力注册表 | ✅ 已完成 | 模型配置页新增「能力注册表」页签: static_func 与 ai_model 双源合一、可用性徽标、绑定模型配置展示 |
 | 智能体页适配 | ✅ 已完成 | 技能多选 value 改用全局键(key), label 用展示名; 旧存量短名值原样回显不做转换 |
 | 知识库解析入库(能力平台) | ✅ 已完成 | 文档操作新增「解析入库(能力平台)」: 提交 doc_parse→建索引编排, 成功提示并支持跳转技能中心查看运行详情 |

@@ -17,6 +17,7 @@
 | FEAT-AICAP-006 | 三条触发路径贯通：Agent Tool Adapter（问答自动）/ Web Controller（手动）/ Task Executor（Celery） | P0 | 批次 1 已交付 |
 | FEAT-AICAP-007 | 既有 4 只读技能（web_search/ocr/file_search/kb_qa）Manifest 化迁移 | P1 | 批次 1 已交付 |
 | FEAT-AICAP-008 | 会话附件高优先级链路 + q_interactive 独立 worker + 物理队列拆分与 resource_domain 准入配额（批次 2） | P1 | 批次 2 已交付 |
+| FEAT-AICAP-018 | 沙箱代码执行句柄（批次 3 增强）：思维运行时 `sys.code_exec`（`requires_features=["sandbox"]`）；执行后端与会话统一由独立模块 module_sandbox 提供（e2b / local 双后端、会话续跑），详见 REQ-020 | P1 | 已交付 |
 | FEAT-AICAP-009 | prompt 自定义 Skill（批次 2）；批次 3：script 沙箱 Skill（bash/node 泛化）+ Skill Hub（社区 SKILL.md 包加载器 + MCP adapter，W-14/W-15） | P2 | 批次 2/3 已交付（ai_agent plan_execute 后置） |
 | FEAT-AICAP-010 | 批处理条件编排：steps 线性 + fan_out + depends_on + 批内条件 when/skip_if（降级产物不自动入库） | P0 | 批次 1 已交付 |
 
@@ -59,5 +60,6 @@
 ### 批次 3（已验收 2026-11-12）
 
 - [x] 沙箱逃逸测试通过（env 白名单外清空/超时杀进程/非零退出报 permanent/附加文件路径穿越拦截；进程级强隔离依赖部署层容器化，边界已文档化）
+- [x] 沙箱后端路由测试通过（配置后端不可用 → 显式回退 local 并在 meta / 状态接口标注 fallback_from；关闭回退直接报错；语言/伴随文件不支持按请求级回退；脚本大小/超时/输出上限生效；`sys.code_exec` 清单声明 sandbox 特性且可执行）
 - [x] 社区包/MCP tools 注册后可在对话中调用且 skill_invocation 可追溯（pack.* 拆解注册+沙箱执行、mcp.* 反射注册+短连接调用，单测端到端验证含恢复与删除）
 - [x] 计费口径 = skill_invocation + agent_job_run 双粒度（`GET /agent/usage/summary` 按 Skill 聚合调用量/成功率/降级/tokens/时长 + 按 job 聚合运行量）

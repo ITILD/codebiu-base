@@ -259,3 +259,30 @@ export const sendRagChatAguiStream = async (
     callbacks
   );
 };
+
+/** 对话关联文件(上传附件 + 沙箱生成产物, 统一落在会话临时工作目录) */
+export interface ConversationFileInfo {
+  /** 文件名(展示与下载默认名) */
+  name: string;
+  /** 工作区相对路径 */
+  path: string;
+  /** 文件字节数 */
+  size: number;
+  /** 来源: upload=用户上传附件 / generated=AI 生成 */
+  category: 'upload' | 'generated';
+  /** 鉴权下载/读取地址(后端相对路径) */
+  url: string;
+  /** 是否支持浏览器端在线预览 */
+  previewable: boolean;
+}
+
+/**
+ * 列出当前对话关联文件(上传附件与生成产物)
+ * @param conversationId 对话ID
+ */
+export const listConversationFiles = (conversationId: string) => {
+  return http_base_server.get<{
+    conversation_id: string;
+    files: ConversationFileInfo[];
+  }>(`/rag/rag-chat/${conversationId}/files`);
+};

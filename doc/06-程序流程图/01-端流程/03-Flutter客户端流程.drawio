@@ -1,104 +1,166 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<mxfile host="app.diagrams.net" agent="codebiu-doc" version="24.7.17">
+<?xml version='1.0' encoding='UTF-8'?>
+<mxfile host="app.diagrams.net" agent="codebiu-doc-ppt" version="24.7.17">
   <diagram id="page-1" name="Flutter 客户端流程">
-    <mxGraphModel dx="1720" dy="1608" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1720" pageHeight="1608" math="0" shadow="0">
+    <mxGraphModel dx="1848" dy="1062" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1848" pageHeight="1062" math="0" shadow="0">
       <root>
-        <mxCell id="0"/>
-        <mxCell id="1" parent="0"/>
-        <mxCell id="txt1" value="Flutter 客户端流程" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=22;fontColor=#1F2A37;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="40" y="26" width="1200" height="34" as="geometry"/></mxCell>
-        <mxCell id="txt2" value="移动/桌面客户端：组合根注入 → 登录 → AI 对话主入口（在线 SSE / 离线规则）→ 附件与管理入口 → 自动更新" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="40" y="66" width="1500" height="26" as="geometry"/></mxCell>
-        <mxCell id="g1" value="启动与依赖注入" style="swimlane;html=1;rounded=1;arcSize=2;startSize=28;fillColor=#F7F9FC;strokeColor=#AAB4C4;fontSize=12;fontStyle=1;fontColor=#334155;verticalAlign=top;collapsible=0;" vertex="1" parent="1"><mxGeometry x="28" y="134" width="242" height="1152" as="geometry"/></mxCell>
-        <mxCell id="g2" value="登录与鉴权" style="swimlane;html=1;rounded=1;arcSize=2;startSize=28;fillColor=#F4F8FE;strokeColor=#AAB4C4;fontSize=12;fontStyle=1;fontColor=#334155;verticalAlign=top;collapsible=0;" vertex="1" parent="1"><mxGeometry x="288" y="134" width="242" height="1152" as="geometry"/></mxCell>
-        <mxCell id="g3" value="AI 对话主流程" style="swimlane;html=1;rounded=1;arcSize=2;startSize=28;fillColor=#F6FBF4;strokeColor=#AAB4C4;fontSize=12;fontStyle=1;fontColor=#334155;verticalAlign=top;collapsible=0;" vertex="1" parent="1"><mxGeometry x="548" y="134" width="242" height="1152" as="geometry"/></mxCell>
-        <mxCell id="g4" value="管理入口与更新" style="swimlane;html=1;rounded=1;arcSize=2;startSize=28;fillColor=#FBF7FC;strokeColor=#AAB4C4;fontSize=12;fontStyle=1;fontColor=#334155;verticalAlign=top;collapsible=0;" vertex="1" parent="1"><mxGeometry x="808" y="134" width="242" height="1152" as="geometry"/></mxCell>
-        <mxCell id="f0" value="main.dart&lt;br&gt;WidgetsFlutterBinding" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="168" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="f1" value="AppCore 组合根&lt;br&gt;SharedPreferences / SessionStore" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="298" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="f2" value="Dio + AuthInterceptor&lt;br&gt;token 注入 / 401 刷新" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="428" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="f3" value="创建业务 service&lt;br&gt;auth / ai / rag / agent / life" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="558" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="f4" value="CodeBiuApp&lt;br&gt;主题 / PhoneShell（≤460）" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="688" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="f5" value="恢复会话&lt;br&gt;SessionStore 读取 tokens" style="rhombus;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="818" width="210" height="92" as="geometry"/></mxCell>
-        <mxCell id="f6" value="未登录 → LoginPage" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="948" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="f7" value="已登录 → ChatPage" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="65" y="1078" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="f8" value="桌面运行：无头虚拟显示&lt;br&gt;（Xvfb，避免遮挡桌面）" style="shape=note;html=1;whiteSpace=wrap;size=12;fillColor=#FFF9C4;strokeColor=#D6B656;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1"><mxGeometry x="65" y="1208" width="210" height="76" as="geometry"/></mxCell>
-        <mxCell id="l0" value="LoginPage&lt;br&gt;账号密码 / 注册入口" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="168" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="l1" value="POST /authorization/auth/login&lt;br&gt;x-www-form-urlencoded" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="298" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="l2" value="保存 auth&lt;br&gt;access / refresh / user" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="428" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="l3" value="注册：发送验证码&lt;br&gt;邮箱 / 手机号" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="558" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="l4" value="注册：提交资料&lt;br&gt;密码策略 + 验证码" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="688" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="l5" value="任意请求 401&lt;br&gt;拦截器自动 refresh" style="rhombus;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="818" width="210" height="92" as="geometry"/></mxCell>
-        <mxCell id="l6" value="刷新成功 → 重放请求" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="948" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="l7" value="刷新失败 → 清会话&lt;br&gt;回 LoginPage" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="1078" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="l8" value="个人资料 / 修改密码&lt;br&gt;/profile · /password" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F8CECC;strokeColor=#B85450;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="325" y="1208" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c0" value="ChatPage&lt;br&gt;唯一主入口" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="168" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c1" value="空态功能卡片&lt;br&gt;新建对话 / 生活三件套" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="298" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c2" value="头像菜单&lt;br&gt;历史 / 模型 / 设置" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="428" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c3" value="左滑抽屉&lt;br&gt;会话历史 / 智能体 / 知识库" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="558" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c4" value="选择智能体&lt;br&gt;快速 RAG / 思考 ReAct" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="688" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c5" value="在线模式&lt;br&gt;/agent/chat 或 /rag/rag-chat" style="rhombus;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="818" width="210" height="92" as="geometry"/></mxCell>
-        <mxCell id="c6" value="离线模式&lt;br&gt;内置规则引擎（无需联网）" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="948" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c7" value="AG-UI 流式解析&lt;br&gt;data: JSON → AguiEvent&lt;br&gt;聚合为消息/过程区块" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="1078" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="c8" value="渲染 / 停止 / 新建会话&lt;br&gt;回车发送，Shift+Enter 换行" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F8CECC;strokeColor=#B85450;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="585" y="1208" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="u0" value="知识库管理&lt;br&gt;KB 项目 / 文档上传" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="845" y="168" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="u1" value="上传：查上传模式&lt;br&gt;proxy / direct / 秒传" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="845" y="298" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="u2" value="分片上传 + 完成对账&lt;br&gt;附件入临时知识库" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="845" y="428" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="u3" value="智能体页&lt;br&gt;提示词 + 技能多选" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="845" y="558" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="u4" value="生活三件套&lt;br&gt;博客 / 日程 / 记账" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="845" y="688" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="u5" value="群组邀请落地页&lt;br&gt;/life/join?token=" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="845" y="818" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="u6" value="设置：主题 / 语言&lt;br&gt;模型选择" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="845" y="948" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="u7" value="自动更新&lt;br&gt;拉取清单 → 下载 APK" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="845" y="1078" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="u8" value="SHA-256 校验&lt;br&gt;调起安装 / iOS manifest" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F8CECC;strokeColor=#B85450;fontSize=11;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="845" y="1208" width="210" height="74" as="geometry"/></mxCell>
-        <mxCell id="edg3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="f0" target="f1"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="f1" target="f2"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="f2" target="f3"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="f3" target="f4"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="f4" target="f5"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg8" value="无会话" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="f5" target="f6"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg9" value="有会话" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="f5" target="f7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="f6" target="l0"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="l0" target="l1"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="l1" target="l2"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg13" value="去注册" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="l0" target="l3"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg14" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="l3" target="l4"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg15" value="进入主页面" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="l2" target="f7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg16" value="成功" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="l5" target="l6"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg17" value="失败" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="l5" target="l7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg18" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="l7" target="l0"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg19" value="401" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="f2" target="l5"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg20" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="f7" target="c0"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg21" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c0" target="c1"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg22" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c0" target="c2"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg23" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c0" target="c3"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg24" value="新建对话" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c1" target="c4"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg25" value="切换智能体" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c3" target="c4"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg26" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c4" target="c5"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg27" value="在线" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c5" target="c7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg28" value="离线 / 无网络" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c5" target="c6"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg29" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c6" target="c8"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg30" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c7" target="c8"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg31" value="抽屉入口" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c0" target="u0"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg32" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="u0" target="u1"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg33" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="u1" target="u2"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg34" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c0" target="u3"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg35" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c0" target="u4"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg36" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="u4" target="u5"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg37" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="c0" target="u6"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg38" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="u6" target="u7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="edg39" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1;strokeColor=#666666;fontSize=10;fontColor=#444444;" edge="1" parent="1" source="u7" target="u8"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-        <mxCell id="note1" value="客户端不再使用底部导航：AI 对话页为唯一主入口，右上角头像菜单 + 左滑抽屉承载全部功能；&lt;br&gt;手机端输入区工具栏在输入框下方，默认隐藏发送按钮（回车发送），提供语音/键盘切换。" style="shape=note;html=1;whiteSpace=wrap;size=12;fillColor=#FFF9C4;strokeColor=#D6B656;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1"><mxGeometry x="-10" y="1338" width="880" height="76" as="geometry"/></mxCell>
-        <mxCell id="txt40" value="图例" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;fontColor=#555555;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="40" y="1454" width="80" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb41" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=10;" vertex="1" parent="1"><mxGeometry x="90" y="1454" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt42" value="开始/入口" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="112" y="1450" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb43" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=10;" vertex="1" parent="1"><mxGeometry x="220" y="1454" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt44" value="处理步骤" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="242" y="1450" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb45" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=10;rhombus;" vertex="1" parent="1"><mxGeometry x="350" y="1454" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt46" value="判定分支" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="372" y="1450" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb47" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#E1D5E7;strokeColor=#9673A6;fontSize=10;" vertex="1" parent="1"><mxGeometry x="480" y="1454" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt48" value="数据/存储" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="502" y="1450" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb49" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=10;" vertex="1" parent="1"><mxGeometry x="610" y="1454" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt50" value="外部服务" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="632" y="1450" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="lgb51" value="" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#F8CECC;strokeColor=#B85450;fontSize=10;" vertex="1" parent="1"><mxGeometry x="740" y="1454" width="16" height="14" as="geometry"/></mxCell>
-        <mxCell id="txt52" value="结束/结果" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#555555;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="762" y="1450" width="110" height="22" as="geometry"/></mxCell>
-        <mxCell id="txt53" value="代码入口：lib/main.dart · lib/common/app_core.dart · lib/modules/ai/pages/chat_page.dart · lib/modules/ai/providers/chat_provider.dart · lib/modules/update/update_service.dart" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;fontColor=#888888;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="40" y="1486" width="1600" height="22" as="geometry"/></mxCell>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="ttl" value="Flutter 客户端流程" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=26;fontStyle=1;fontColor=#0F172A;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="40" y="28" width="1400" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="sub" value="移动/桌面客户端：组合根注入 → 登录 → AI 对话主入口（在线 SSE / 离线规则）→ 附件与管理入口 → 自动更新" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=13;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="40" y="72" width="1500" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="ph0" value="① 启动与依赖注入" style="rounded=1;arcSize=6;html=1;whiteSpace=wrap;fillColor=#F8FAFC;strokeColor=#CBD5E1;verticalAlign=top;align=left;spacingLeft=16;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="136" width="400" height="462" as="geometry" />
+        </mxCell>
+        <mxCell id="ph1" value="② 登录与鉴权" style="rounded=1;arcSize=6;html=1;whiteSpace=wrap;fillColor=#F8FAFC;strokeColor=#CBD5E1;verticalAlign=top;align=left;spacingLeft=16;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="496" y="136" width="400" height="316" as="geometry" />
+        </mxCell>
+        <mxCell id="ph2" value="③ AI 对话主流程" style="rounded=1;arcSize=6;html=1;whiteSpace=wrap;fillColor=#F8FAFC;strokeColor=#CBD5E1;verticalAlign=top;align=left;spacingLeft=16;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="952" y="136" width="400" height="558" as="geometry" />
+        </mxCell>
+        <mxCell id="ph3" value="④ 管理入口与更新" style="rounded=1;arcSize=6;html=1;whiteSpace=wrap;fillColor=#F8FAFC;strokeColor=#CBD5E1;verticalAlign=top;align=left;spacingLeft=16;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1408" y="136" width="400" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="note0" value="登录 POST /authorization/auth/login（x-www-form-urlencoded），保存 access/refresh/user；个人资料 /profile · 修改密码 /password" style="shape=note;html=1;whiteSpace=wrap;size=12;fillColor=#FFFBEB;strokeColor=#D97706;fontSize=11;align=left;spacingLeft=8;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="40" y="716" width="960" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="note1" value="知识库上传：查模式（proxy/direct/秒传）→ 分片上传 + 完成对账 → 附件入临时知识库；群组邀请落地页 /life/join?token=" style="shape=note;html=1;whiteSpace=wrap;size=12;fillColor=#FFFBEB;strokeColor=#D97706;fontSize=11;align=left;spacingLeft=8;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="40" y="808" width="960" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="note2" value="智能体两态：快速 RAG / 思考 ReAct；桌面运行用 Xvfb 无头虚拟显示；无底部导航，AI 对话页为唯一主入口" style="shape=note;html=1;whiteSpace=wrap;size=12;fillColor=#FFFBEB;strokeColor=#D97706;fontSize=11;align=left;spacingLeft=8;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="40" y="880" width="960" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="lg0" value="" style="rounded=1;html=1;fillColor=#F0FDF4;strokeColor=#16A34A;" vertex="1" parent="1">
+          <mxGeometry x="44" y="958" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt0" value="开始/结束" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="70" y="954" width="76" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg1" value="" style="rounded=1;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;" vertex="1" parent="1">
+          <mxGeometry x="160" y="958" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt1" value="处理步骤" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="186" y="954" width="64" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg2" value="" style="rounded=1;html=1;fillColor=#2563EB;strokeColor=#2563EB;" vertex="1" parent="1">
+          <mxGeometry x="264" y="958" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt2" value="关键节点" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="290" y="954" width="64" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg3" value="" style="rounded=1;html=1;fillColor=#FFFBEB;strokeColor=#D97706;" vertex="1" parent="1">
+          <mxGeometry x="368" y="958" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt3" value="判定分支" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="394" y="954" width="64" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg4" value="" style="rounded=1;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;" vertex="1" parent="1">
+          <mxGeometry x="472" y="958" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt4" value="数据/存储" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="498" y="954" width="76" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg5" value="" style="rounded=1;html=1;fillColor=#FFF7ED;strokeColor=#EA580C;" vertex="1" parent="1">
+          <mxGeometry x="588" y="958" width="20" height="13" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt5" value="外部/异步" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="614" y="954" width="76" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lge" value="蓝实线＝主链路　·　灰实线＝一般流程　·　灰虚线＝异步/可选　·　红虚线＝异常/降级" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#64748B;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="44" y="982" width="900" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="code" value="代码入口：lib/main.dart · lib/common/app_core.dart · lib/modules/ai/pages/chat_page.dart · lib/modules/ai/providers/chat_provider.dart · lib/modules/update/update_service.dart" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#94A3B8;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="44" y="1006" width="1720" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="g1" value="&lt;b&gt;main.dart 启动&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;CodeBiuApp · 主题 / PhoneShell（≤460）&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="140" y="188" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="g2" value="&lt;b&gt;AppCore 组合根&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#BFDBFE;margin-top:2px&quot;&gt;SessionStore · Dio+AuthInterceptor · 业务 service&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#2563EB;strokeColor=none;fontSize=13;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="105" y="274" width="270" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="g3" value="&lt;b&gt;SessionStore 有会话？&lt;/b&gt;" style="rhombus;html=1;whiteSpace=wrap;fillColor=#FFFBEB;strokeColor=#D97706;strokeWidth=1.5;fontSize=12;fontStyle=1;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="125" y="384" width="230" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="g4" value="&lt;b&gt;未登录 → LoginPage&lt;/b&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="115" y="506" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="l1" value="&lt;b&gt;LoginPage&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;账号密码登录 · 注册：验证码+密码策略&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="596" y="188" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="l2" value="&lt;b&gt;401 自动刷新&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;AuthInterceptor 拦截 · 成功重放原请求&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="571" y="274" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="l3" value="&lt;b&gt;刷新失败回登录页&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;清理会话&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#FEF2F2;strokeColor=#DC2626;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#7F1D1D;" vertex="1" parent="1">
+          <mxGeometry x="596" y="370" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="&lt;b&gt;ChatPage 唯一主入口&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#BFDBFE;margin-top:2px&quot;&gt;空态卡 · 头像菜单 · 左滑抽屉 · 选智能体&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#2563EB;strokeColor=none;fontSize=13;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="1017" y="188" width="270" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="&lt;b&gt;网络在线？&lt;/b&gt;" style="rhombus;html=1;whiteSpace=wrap;fillColor=#FFFBEB;strokeColor=#D97706;strokeWidth=1.5;fontSize=12;fontStyle=1;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="1037" y="298" width="230" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="&lt;b&gt;在线：AG-UI 流式解析&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;/agent/chat · /rag/rag-chat · AguiEvent 聚合&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="1027" y="420" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" value="&lt;b&gt;离线：内置规则引擎&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;无需联网&lt;/div&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="1027" y="516" width="250" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" value="&lt;b&gt;渲染 / 停止 / 新建会话&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;回车发送 · Shift+Enter 换行&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="1052" y="612" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="u1" value="&lt;b&gt;功能入口（抽屉/头像菜单）&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;知识库 · 智能体 · 生活三件套 · 设置&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="1508" y="188" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="u2" value="&lt;b&gt;自动更新&lt;/b&gt;&lt;div style=&quot;font-size:11px;color:#64748B;margin-top:2px&quot;&gt;拉清单 → 下载 APK · SHA-256 校验安装&lt;/div&gt;" style="rounded=1;arcSize=50;html=1;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="1508" y="274" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="g1" target="g2">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="g2" target="g3">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e2" value="无会话" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#94A3B8;strokeWidth=1.5;fontSize=11;fontColor=#475569;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="g3" target="g4">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e3" value="有会话" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="g3" target="c1">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#94A3B8;strokeWidth=1.5;fontSize=11;fontColor=#475569;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="g4" target="l1">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e5" value="任意请求 401" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#94A3B8;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=11;fontColor=#475569;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="g2" target="l2">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e6" value="刷新失败" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#DC2626;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=11;fontColor=#B91C1C;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="l2" target="l3">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e7" value="登录成功" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#94A3B8;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=11;fontColor=#475569;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="l1" target="c1">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="c1" target="c2">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e9" value="在线" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="c2" target="c3">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e10" value="离线 / 无网络" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#94A3B8;strokeWidth=1.5;fontSize=11;fontColor=#475569;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="c2" target="c4">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="c3" target="c5">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#94A3B8;strokeWidth=1.5;fontSize=11;fontColor=#475569;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="c4" target="c5">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e13" value="抽屉 / 头像菜单入口" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#94A3B8;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=11;fontColor=#475569;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="c1" target="u1">
+          <mxGeometry relative="1" />
+        </mxCell>
+        <mxCell id="e14" value="检查更新" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#94A3B8;strokeWidth=1.5;fontSize=11;fontColor=#475569;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="u1" target="u2">
+          <mxGeometry relative="1" />
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>

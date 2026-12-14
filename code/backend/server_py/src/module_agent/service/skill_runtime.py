@@ -53,6 +53,10 @@ class SkillContext(BaseModel):
         default="",
         description="本轮运行时上下文(fast/thinking/expert; 空=未经过运行时层), 供 AI 类 Skill 参照",
     )
+    sandbox_session_id: str | None = Field(
+        default=None,
+        description="沙箱会话ID(同一对话注入固定值: 代码执行共享工作区, 支持多步续跑)",
+    )
 
 
 class CapabilityMissingError(Exception):

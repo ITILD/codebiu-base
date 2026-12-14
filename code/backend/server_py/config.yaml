@@ -126,6 +126,25 @@ token:
   expire_minutes: 30
   refresh_expire_days: 20
 
+# 脚本沙箱: Agent 思维运行时(sys.code_exec)与脚本类 Skill(python_script/script)的统一代码执行后端
+# backend 可选 e2b(E2B 云沙箱, 隔离 microVM; 需 `uv pip install e2b` + api_key) /
+#   local(本地一次性临时目录子进程, 零依赖兜底); 所选后端不可用或不支持当前脚本时按
+#   fallback_to_local 回退 local(结果 meta / 启动日志 / 对话 STATUS 显式标注, 不静默换后端)
+# 本地执行全程异步(文件承载 stdin/stdout + 进程组硬杀 + 输出封顶 + 并发上限), 不阻塞事件循环
+# 可选依赖不进主依赖锁(uv sync --frozen 基线零新增): 用 E2B 时再装包
+# 密钥管理: e2b.api_key 真实值放 config.dev.yaml 的 sandbox.e2b.api_key 或 CODEBIU_SANDBOX__E2B__API_KEY, 严禁入本文件
+sandbox:
+  backend: e2b
+  fallback_to_local: true
+  timeout_s: 60
+  max_output_kb: 1024
+  max_concurrency: 2
+  e2b:
+    api_key: ''
+    domain: ''
+    template: code-interpreter
+    timeout_s: 120
+
 # 默认公共模型种子: 基线不启用(reset_model=false); 多模型列表示例见 config.dev.yaml
 # (models 列表中同类型可配置多个, 但每类只能有一个 is_default=true 的主模型)
 default_models:

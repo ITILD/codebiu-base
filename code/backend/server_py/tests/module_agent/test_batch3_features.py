@@ -14,6 +14,19 @@ def _py(code: str) -> str:
     return "import sys, json\n" + code
 
 
+@pytest.fixture(autouse=True)
+def _pin_local_sandbox():
+    """本文件固化 local 子进程沙箱语义(逃逸边界/解释器/伴随文件);
+    后端路由/会话/回退见 tests/module_sandbox(FEAT-SANDBOX-001)"""
+    from common.config.dynamic.schemas import SandboxSettings
+    from module_sandbox import get_manager
+
+    manager = get_manager()
+    manager.override_settings(SandboxSettings(backend="local"))
+    yield
+    manager.override_settings(None)
+
+
 class TestScriptSandbox:
     """沙箱执行与逃逸边界(§9 批次 3 验收: 沙箱逃逸测试通过)"""
 
@@ -25,7 +38,9 @@ class TestScriptSandbox:
             _py("data = json.load(sys.stdin); print(json.dumps({'echo': data['x'] * 2}))"),
             {"x": 21},
         )
-        assert result == {"echo": 42}
+        assert result["echo"] == 42
+        # 执行器统一标注后端(FEAT-AICAP-018), 本文件已钉 local
+        assert result["meta"]["sandbox"]["backend"] == "local"
 
     async def test_env_is_cleared(self):
         """逃逸边界: 环境变量白名单外不可见(密钥不泄漏进沙箱)"""
@@ -46,17 +61,17 @@ class TestScriptSandbox:
             os.environ.pop("SANDBOX_SECRET_FOR_TEST", None)
 
     async def test_timeout_kills_process(self):
-        from module_agent.service.script_sandbox import SandboxViolationError, execute_in_sandbox
+        from module_agent.service.script_sandbox import SandboxError, execute_in_sandbox
 
-        with pytest.raises(SandboxViolationError, match="超时"):
+        with pytest.raises(SandboxError, match="超时"):
             await execute_in_sandbox(
                 "python", "import time; time.sleep(30)", {}, timeout_s=1
             )
 
     async def test_nonzero_exit_is_permanent(self):
-        from module_agent.service.script_sandbox import SandboxViolationError, execute_in_sandbox
+        from module_agent.service.script_sandbox import SandboxError, execute_in_sandbox
 
-        with pytest.raises(SandboxViolationError, match="退出码"):
+        with pytest.raises(SandboxError, match="退出码"):
             await execute_in_sandbox("python", "import sys; sys.exit(3)", {})
 
     async def test_bash_interpreter(self):
@@ -70,9 +85,9 @@ class TestScriptSandbox:
         assert int(result["text"]) == len(payload)
 
     async def test_path_traversal_blocked(self):
-        from module_agent.service.script_sandbox import SandboxViolationError, execute_in_sandbox
+        from module_agent.service.script_sandbox import SandboxError, execute_in_sandbox
 
-        with pytest.raises(SandboxViolationError, match="越界"):
+        with pytest.raises(SandboxError, match="非法|越界"):
             await execute_in_sandbox(
                 "python", "print('{}')", {}, extra_files={"../escape.txt": "x"}
             )
@@ -151,7 +166,9 @@ class TestSkillHub:
             )
             assert envelope["status"] == "succeeded"
             assert envelope["result"]["word_count"] == 4
-            assert envelope["result"]["meta"]["sandbox"]["isolated"] is True
+            # 执行后端标注(FEAT-SANDBOX-001): 本文件钉 local
+            assert envelope["result"]["meta"]["sandbox"]["backend"] == "local"
+
             # 可追溯(§9 验收: 注册后调用且 skill_invocation 可追溯)
             row = await SkillRuntime().get_invocation(envelope["invocation_id"])
             assert row is not None and row.skill_key == "pack.demo_pack.word_count"

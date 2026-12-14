@@ -3,6 +3,7 @@
 - POST /agent/skills/{key}/invoke  Skill 调试台(直调任意 Skill, mode 可指定;
   默认不授予, 仅管理员/调试场景 —— 对话入口不经此端点)
 - GET  /agent/invocations[/...]    调用观测查询(三入口全量可追溯)
+- 脚本执行后端与会话: 见独立模块 module_sandbox 的 /sandbox 端点(FEAT-SANDBOX-001)
 - GET  /agent/jobs                 job Agent 清单(static_agent Manifest)
 - POST /agent/jobs/{key}/submit    job 提交(如整库入库编排)
 - GET  /agent/job-runs/{id}        job 运行详情(步骤状态/when/skip_if 判定)

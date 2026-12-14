@@ -226,11 +226,13 @@ async def build_gated_tools(
             candidates.append(manifest)
 
     registration = ToolRegistration()
+    # 特性跳过原因面向用户展示(STARTUS 事件), 用可读标签而非内部键
+    feature_labels = {FEATURE_WEB: "联网", FEATURE_SANDBOX: "脚本沙箱(通用配置未就绪)", FEATURE_KNOWLEDGE_BASE: "知识库"}
     for manifest in candidates:
         missing = [f for f in manifest.requires_features if not gate.feature_ok(f)]
         if missing:
             registration.skipped.append(
-                {"key": manifest.uid, "reason": f"运行特性不满足: {', '.join(missing)}"}
+                {"key": manifest.uid, "reason": f"运行特性不满足: {', '.join(feature_labels.get(f, f) for f in missing)}"}
             )
             continue
         if not gate.capability_ok(manifest):

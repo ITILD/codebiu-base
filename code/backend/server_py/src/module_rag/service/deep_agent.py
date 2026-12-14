@@ -25,6 +25,7 @@ from module_agent.service.agent_runner import AgentRunner, ModeConfig
 from module_agent.service.skill_runtime import SkillContext
 from module_agent.skills.adapter import (
     FEATURE_KNOWLEDGE_BASE,
+    FEATURE_SANDBOX,
     FEATURE_WEB,
     ToolGate,
     build_gated_tools,
@@ -293,6 +294,11 @@ class DeepAgentRunner:
             features.add(FEATURE_KNOWLEDGE_BASE)
         if reserved and "web_search" in reserved:
             features.add(FEATURE_WEB)
+        # 沙箱特性按后端就绪授权(FEAT-SANDBOX-001): 可用则思维/专家运行时可调用 sys.code_exec
+        from module_sandbox import get_manager
+
+        if await get_manager().ready():
+            features.add(FEATURE_SANDBOX)
 
         ctx = SkillContext(
             user_id=user_id,
@@ -301,6 +307,8 @@ class DeepAgentRunner:
             priority_class="interactive",
             entry="agent",
             runtime=runtime_key,
+            # 同一对话固定沙箱工作区: 多轮代码执行可续跑
+            sandbox_session_id=f"agent-{conversation_id}" if conversation_id else None,
         )
 
         async def _on_mask(uid: str, reason: str) -> None:
