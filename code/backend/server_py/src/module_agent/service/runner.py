@@ -26,7 +26,14 @@ from module_agent.dao.plan import AgentPlanEventDao, AgentPlanItemDao
 from module_agent.do.agent import Agent
 from module_agent.do.agent_plan import AgentPlanEvent, AgentPlanItem
 from module_agent.service.agent import DEFAULT_AGENT_PROMPT, DEFAULT_CHAT_PROMPT
+from module_agent.service.context_compaction import (
+    compact_history,
+    compact_working_set,
+    history_token_budget,
+    working_set_budget,
+)
 from module_agent.service.skill_runtime import SkillContext
+from module_agent.skills.hooks import ToolHookContext, run_after_tool_hooks, run_before_tool_hooks
 from module_agent.skills.manifest import tool_name_to_uid
 from module_agent.skills.registry import get_skill
 from module_rag.do.chat_message import ChatMessageCreate
@@ -158,16 +165,19 @@ class AgentRunnerService:
         显式传分页: service 无参路径内部构造 size=1000 超上限会 ValidationError(预存缺陷)
         """
         from common.utils.db.schema.pagination import PaginationParams
+        from module_agent.service.context_compaction import MSG_ID_KEY
 
         page = await self.chat_message_service.list_by_conversation(
             conversation_id, PaginationParams(page=1, size=200)
         )
         history = []
         for msg in page.items[-HISTORY_MAX_MESSAGES:]:
+            # 消息 id 随 additional_kwargs 下发(不进模型请求), 供滚动摘要记录覆盖范围
+            extra = {MSG_ID_KEY: msg.id} if getattr(msg, "id", None) else {}
             if msg.role == RoleType.USER:
-                history.append(HumanMessage(content=msg.content))
+                history.append(HumanMessage(content=msg.content, additional_kwargs=extra))
             else:
-                history.append(AIMessage(content=msg.content))
+                history.append(AIMessage(content=msg.content, additional_kwargs=extra))
         return history
 
     # ── 执行循环 ──
@@ -251,6 +261,34 @@ class AgentRunnerService:
                     stream_event_type=StreamEventType.STATUS,
                 )
         history = await self._load_history(conversation_id)
+        # 上下文自动压缩(REQ-019 批次 7): 历史按 token 预算压成滚动摘要并入系统提示,
+        # 不再静默丢弃; 预算 = 模型输入上限推导, 智能体 chat_modes.context.history_token_budget 可覆盖
+        context_cfg = (agent.chat_modes or {}).get("context") or {}
+        input_limit = await self.user_model_service.get_chat_input_tokens(user_id)
+        history_budget = history_token_budget(
+            input_limit, prompt, override=context_cfg.get("history_token_budget")
+        )
+        compaction = await compact_history(conversation_id, history, llm, history_budget)
+        if compaction.compacted:
+            history = compaction.messages
+            if compaction.fallback:
+                yield StreamOne(
+                    content=(
+                        f"上下文超限: 摘要模型不可用, 已裁剪 {compaction.dropped} 条较早历史"
+                        f"({compaction.tokens_before}→{compaction.tokens_after} token)"
+                    ),
+                    stream_event_type=StreamEventType.STATUS,
+                )
+            else:
+                prompt = f"{prompt}\n\n{compaction.summary_block()}"
+                yield StreamOne(
+                    content=(
+                        f"上下文自动压缩: 较早 {compaction.dropped} 条历史已压成摘要, "
+                        f"保留最近 {len(history)} 条原文({compaction.tokens_before}→{compaction.tokens_after} token)"
+                    ),
+                    stream_event_type=StreamEventType.STATUS,
+                )
+        working_budget = working_set_budget(input_limit, history_budget)
         # 本轮消息列表: 系统提示 + 历史 + 当前问题(工具调用轮在尾部追加)
         messages: list = [SystemMessage(content=prompt), *history, HumanMessage(content=raw_message)]
 
@@ -291,7 +329,10 @@ class AgentRunnerService:
                 max_rounds = (
                     runtime_spec.max_loops if runtime_spec is not None else MAX_TOOL_ROUNDS
                 )
-                runner = self._run_loop(llm, messages, tools, skill_ctx, max_rounds=max_rounds)
+                runner = self._run_loop(
+                    llm, messages, tools, skill_ctx,
+                    max_rounds=max_rounds, context_budget=working_budget,
+                )
             async for item in runner:
                 if item.stream_event_type == StreamEventType.ANSWER:
                     full_response += item.content
@@ -551,14 +592,29 @@ class AgentRunnerService:
         tools: list,
         ctx: SkillContext,
         max_rounds: int = MAX_TOOL_ROUNDS,
+        context_budget: int | None = None,
     ) -> AsyncGenerator[StreamOne, None]:
         """LLM 循环: 流式生成 → 有工具调用则执行回填再生成, 无则结束
 
         :param max_rounds: 轮次上限(由运行时预算决定, 默认沿用 MAX_TOOL_ROUNDS)
+        :param context_budget: 工作集 token 预算(None=不压缩); 每轮调用前超预算则把
+            早期轮次压成摘要并入 system, 尾部完整的工具调用组原样保留(REQ-019 批次 7)
         """
         rounds = max(1, int(max_rounds or MAX_TOOL_ROUNDS))
         answer_emitted = False  # 是否流式输出过正文(空响应兜底提示用)
         for round_no in range(rounds):
+            # 运行中上下文压缩: 工具结果回填可能让工作集超过预算, 压缩后再调模型
+            if context_budget and round_no > 0:
+                working = await compact_working_set(messages, llm, context_budget)
+                if working.compacted:
+                    messages[:] = working.messages
+                    yield StreamOne(
+                        content=(
+                            f"上下文自动压缩(运行中): {'裁剪' if working.fallback else '早期轮次已压成摘要'}"
+                            f"({working.tokens_before}→{working.tokens_after} token)"
+                        ),
+                        stream_event_type=StreamEventType.STATUS,
+                    )
             # 最后一轮强制不挂工具, 确保输出最终答案而非再次调用
             last_round = round_no == rounds - 1
             runnable = llm.bind_tools(tools) if tools and not last_round else llm
@@ -599,7 +655,27 @@ class AgentRunnerService:
 
             messages.append(final)
             tool_calls = getattr(final, "tool_calls", None) or []
+            invalid_calls = getattr(final, "invalid_tool_calls", None) or []
             if not tool_calls:
+                # 悬空工具调用恢复(REQ-019 批次 7): 模型给出的参数未通过 schema 解析时,
+                # 回填解析错误而非直接收尾, 让模型修正后重试; 最后一轮无重试机会按原逻辑结束
+                if invalid_calls and not last_round:
+                    for bad in invalid_calls:
+                        bad_name = bad.get("name", "") or ""
+                        messages.append(
+                            ToolMessage(
+                                content=(
+                                    f"工具调用参数解析失败: {bad.get('error') or '参数不是合法 JSON'}。"
+                                    f"请按 {bad_name} 的参数 schema 重新调用。"
+                                ),
+                                tool_call_id=bad.get("id", "") or bad_name,
+                            )
+                        )
+                    yield StreamOne(
+                        content="工具调用参数不合法, 已回填解析错误请模型修正",
+                        stream_event_type=StreamEventType.STATUS,
+                    )
+                    continue
                 # 无工具调用: 答案已流式输出完毕; 若整轮未吐任何正文
                 # (如推理模型被截断在思考阶段), 显式提示而非静默结束
                 if not answer_emitted:
@@ -609,21 +685,26 @@ class AgentRunnerService:
                     )
                 return
 
-            # 逐个执行工具并回填(REQ-018: 工具经 Tool Adapter 闭包 → SkillRuntime)
+            # 解析本轮全部工具调用(tool_calls[].args 经 LangChain 校验必为 dict;
+            # 未通过解析的调用走上方 invalid_tool_calls 恢复路径)
+            resolved: list[tuple[dict, str, dict, BaseTool | None, Any]] = []
             for tc in tool_calls:
                 name = tc.get("name", "") or ""
-                args = tc.get("args") or {}
-                if isinstance(args, str):
-                    try:
-                        args = json.loads(args)
-                    except json.JSONDecodeError:
-                        args = {}
+                args = dict(tc.get("args") or {})
                 tool_obj = next((t for t in tools if t.name == name), None)
                 # 展示信息从工具 metadata 直取 Manifest(多级命名空间免反解析)
                 manifest = getattr(tool_obj, "metadata", None) or {}
                 manifest = manifest.get("skill_manifest") if isinstance(manifest, dict) else None
                 if manifest is None:
                     manifest = get_skill(tool_name_to_uid(name))
+                resolved.append((tc, name, args, tool_obj, manifest))
+            # 只读 / 无副作用技能(side_effects none|read)同一轮并行执行;
+            # write / external 与未声明副作用的工具保持串行, 保证调用次序与副作用一致
+            parallel = len(resolved) >= 2 and all(
+                t is not None and m is not None and getattr(m, "parallel_safe", False)
+                for _, _, _, t, m in resolved
+            )
+            for tc, name, args, tool_obj, manifest in resolved:
                 display = manifest.name if manifest else name
                 args_brief = json.dumps(args, ensure_ascii=False)[:300]
                 yield StreamOne(
@@ -634,16 +715,21 @@ class AgentRunnerService:
                         "display_name": display,
                         "arguments": args,
                         "nature": manifest.nature if manifest else "static",
+                        "parallel": parallel,
                     },
                 )
-                try:
-                    if tool_obj is None:
-                        raise ValueError(f"未注册的技能: {name}")
-                    # StructuredTool 闭包内已完成参数校验/调用/失败文案(W-10)
-                    result = str(await tool_obj.ainvoke(dict(args)))
-                except Exception as e:  # 工具失败降级为错误文本, 循环继续
-                    logger.warning(f"技能 {name} 执行失败: {e}")
-                    result = f"工具执行失败: {e}"
+            if parallel:
+                outcomes = await asyncio.gather(
+                    *(self._invoke_tool(name, args, tool_obj, manifest, ctx)
+                      for _, name, args, tool_obj, manifest in resolved)
+                )
+            else:
+                outcomes = [
+                    await self._invoke_tool(name, args, tool_obj, manifest, ctx)
+                    for _, name, args, tool_obj, manifest in resolved
+                ]
+            # 结果按模型给出的调用顺序回填(tool_call_id 一一对应)
+            for (tc, name, _args, _tool, _manifest), result in zip(resolved, outcomes):
                 display_result = result[:TOOL_DISPLAY_MAX_CHARS] + (
                     "…" if len(result) > TOOL_DISPLAY_MAX_CHARS else ""
                 )
@@ -663,6 +749,36 @@ class AgentRunnerService:
                 content="已达工具调用轮数上限且未生成最终回答, 请精简问题或重试",
                 stream_event_type=StreamEventType.ERROR,
             )
+
+    @staticmethod
+    async def _invoke_tool(
+        name: str,
+        args: dict,
+        tool_obj: BaseTool | None,
+        manifest,
+        ctx: SkillContext,
+    ) -> str:
+        """单次工具调用: PreToolUse 钩子 → 执行(失败降级为错误文本) → PostToolUse 钩子"""
+        if tool_obj is None:
+            return f"工具执行失败: 未注册的技能: {name}"
+        hook_ctx = ToolHookContext(
+            tool_name=name,
+            args=args,
+            skill_uid=tool_name_to_uid(name),
+            conversation_id=ctx.conversation_id or "",
+            runtime=getattr(ctx, "runtime", "") or "",
+        )
+        denied = await run_before_tool_hooks(hook_ctx)
+        if denied:
+            logger.info("技能 %s 被 before 钩子拒绝: %s", name, denied)
+            return f"工具调用被钩子拒绝: {denied}"
+        try:
+            # StructuredTool 闭包内已完成参数校验/调用/失败文案(W-10)
+            result = str(await tool_obj.ainvoke(dict(args)))
+        except Exception as e:  # 工具失败降级为错误文本, 循环继续
+            logger.warning(f"技能 {name} 执行失败: {e}")
+            result = f"工具执行失败: {e}"
+        return await run_after_tool_hooks(hook_ctx, result)
 
     # ── 内部: 运行时执行形态(fast 直答 / expert 取证+自检+合成) ──
 

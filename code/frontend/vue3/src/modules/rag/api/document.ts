@@ -345,6 +345,42 @@ export const listRagEntries = (
   );
 };
 
+/** 跨知识库迁移请求(REQ-023) */
+export interface RagEntriesMovePayload {
+  /** 源库内条目ID(文件或文件夹) */
+  entry_ids: string[];
+  /** 目标知识库ID(需 doc:upload 权限) */
+  target_project_id: string;
+  /** 目标父目录ID(空=目标库根文件夹) */
+  target_pid?: string | null;
+}
+
+/** 跨知识库迁移结果 */
+export interface RagEntriesMoveResult {
+  moved_entries: number;
+  moved_documents: number;
+  documents: Array<{
+    id: string;
+    name: string;
+    project_id: string;
+    parse_status: string;
+  }>;
+  /** 解析任务未派发/派发失败时的告警文案(模型未配置等) */
+  parse_warning: string | null;
+}
+
+/**
+ * 把文件 / 文件夹迁移到其他知识库(条目移动 + 文档归属 + 旧向量清理 + 重新解析)
+ * @param projectId 源知识库ID
+ * @param payload 迁移请求
+ */
+export const moveRagEntries = (projectId: string, payload: RagEntriesMovePayload) => {
+  return http_base_server.post<RagEntriesMoveResult>(
+    `/rag/project-documents/${projectId}/entries/move`,
+    payload
+  );
+};
+
 /**
  * 在项目内创建文件夹
  * @param projectId 项目ID

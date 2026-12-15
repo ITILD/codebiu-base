@@ -35,6 +35,7 @@ _KB_CATEGORY_NAMES: dict[str, str] = {
     KbCategory.PROJECT: "项目知识库",
     KbCategory.COMPANY: "企业知识库",
     KbCategory.TEMP: "临时知识库",
+    KbCategory.BLOG: "博客知识库",
 }
 dict_seed_registry.register(
     DictTypeSeed(

@@ -1,9 +1,9 @@
-<!-- 博客编辑对话框(写文章/编辑): 保存草稿 or 发布到公开广场 -->
+<!-- 博客编辑对话框(写文章/编辑): 富文本编辑器(Markdown 存取 + AI 润色/配图/改图) 保存草稿 or 发布到公开广场 -->
 <template>
   <el-dialog
     v-model="visible"
     :title="editingId ? '编辑文章' : '写文章'"
-    width="720px"
+    width="860px"
     :close-on-click-modal="false"
     destroy-on-close
     append-to-body
@@ -24,13 +24,8 @@
           />
         </el-form-item>
       </div>
-      <el-form-item label="正文(Markdown)" required>
-        <el-input
-          v-model="form.content_md"
-          type="textarea" :rows="14"
-          placeholder="支持 Markdown 语法"
-          class="font-mono"
-        />
+      <el-form-item label="正文" required>
+        <RichTextEditor v-model="form.content_md" placeholder="写下你的想法…(选中文字可用 AI 优化 / 生成配图, 选中图片可 AI 改图)" />
       </el-form-item>
       <el-form-item label="隐秘">
         <div flex items-center gap-2>
@@ -51,8 +46,11 @@
 
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
-import { createBlog, updateBlog } from '../api/life'
+import { createBlog, updateBlog, getBlog } from '../api/life'
 import type { BlogPost } from '../types'
+
+/** 编辑器依赖(TipTap)较重, 按需惰性加载并独立分包(README_AI §2.11) */
+const RichTextEditor = defineAsyncComponent(() => import('./RichTextEditor.vue'))
 
 const emit = defineEmits<{ saved: [] }>()
 const props = defineProps<{ groupId?: string }>()
@@ -73,7 +71,7 @@ const form = reactive({
   tags: [] as string[],
 })
 
-const open = (row?: BlogPost) => {
+const open = async (row?: BlogPost) => {
   visible.value = true
   editingId.value = row?.id ?? ''
   wasPublished.value = row?.is_public ?? false
@@ -83,6 +81,21 @@ const open = (row?: BlogPost) => {
   form.summary = row?.summary ?? ''
   form.content_md = row?.content_md ?? ''
   form.tags = row?.tags ? [...row.tags] : []
+  // 正文落知识库后列表不再携带正文(REQ-023): 编辑时拉详情取正文
+  if (row) {
+    try {
+      const detail = await getBlog(row.id)
+      // 防止对话框已被重新打开(切换到另一篇文章)后写回旧内容
+      if (editingId.value === detail.id) {
+        form.content_md = detail.content_md ?? ''
+        form.title = detail.title
+        form.summary = detail.summary
+      }
+    } catch (error) {
+      console.error('加载文章正文失败:', error)
+      ElMessage.error('加载文章正文失败')
+    }
+  }
 }
 
 /** 保存(publish=false 存草稿; true 发布到公开广场) */
@@ -107,11 +120,11 @@ const handleSave = async (publish: boolean) => {
       ? '已保存为隐秘内容'
       : (publish ? '已发布' : '已存为草稿')
     if (editingId.value) {
-      await updateBlog(editingId.value, payload)
-      ElMessage.success(doneMsg)
+      const res = await updateBlog(editingId.value, payload)
+      ElMessage.success(doneMsg + (res?.parse_warning ? `;${res.parse_warning}` : ''))
     } else {
-      await createBlog(payload)
-      ElMessage.success(doneMsg)
+      const res = await createBlog(payload)
+      ElMessage.success(doneMsg + (res?.parse_warning ? `;${res.parse_warning}` : ''))
     }
     visible.value = false
     emit('saved')

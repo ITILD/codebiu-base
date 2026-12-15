@@ -2,11 +2,16 @@
 
 from datetime import datetime, timezone
 
-from sqlmodel import func, or_, select
+from sqlmodel import and_, func, or_, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from common.config.db import DaoRel
-from module_life.do.life import LifeAccountRecord, LifeBlogPost, LifeScheduleEvent
+from module_life.do.life import (
+    LifeAccountRecord,
+    LifeBlogPost,
+    LifeGroupMember,
+    LifeScheduleEvent,
+)
 
 
 class LifeDao:
@@ -114,6 +119,65 @@ class LifeDao:
         """删除记录"""
         await session.delete(row)
         await session.flush()
+
+    @DaoRel
+    async def update_fields(self, row_id: str, session: AsyncSession | None = None, **changes):
+        """按ID在同一事务内取行并更新指定列(供跨会话场景的派生列回填, REQ-023); 不存在返回 None"""
+        row = await self.get(row_id, session=session)
+        if row is None:
+            return None
+        for key, value in changes.items():
+            setattr(row, key, value)
+        return await self.update(row, session=session)
+
+    @DaoRel
+    async def delete_by_id(self, row_id: str, session: AsyncSession | None = None) -> bool:
+        """按ID删除记录(不存在返回 False)"""
+        row = await self.get(row_id, session=session)
+        if row is None:
+            return False
+        await self.delete(row, session=session)
+        return True
+
+    @DaoRel
+    async def get_visible_blog(self, row_id: str, user_id: str, session: AsyncSession | None = None):
+        """按可见口径取单篇文章(本人 / 公开广场 / 所属群组共享), 不可见或不存在返回 None"""
+        my_groups = select(LifeGroupMember.group_id).where(LifeGroupMember.user_id == user_id)
+        statement = select(LifeBlogPost).where(
+            LifeBlogPost.id == row_id,
+            or_(
+                LifeBlogPost.owner_user_id == user_id,
+                and_(LifeBlogPost.is_public == True, LifeBlogPost.is_private == False),  # noqa: E712
+                and_(LifeBlogPost.group_id.in_(my_groups), LifeBlogPost.is_private == False),  # noqa: E712
+            ),
+        )
+        return (await session.exec(statement)).first()
+
+    @DaoRel
+    async def exists_visible_image_reference(
+        self, entry_id: str, user_id: str, session: AsyncSession | None = None
+    ) -> bool:
+        """当前用户可见的文章是否引用了该博客图片(图片读权限的唯一依据, REQ-022 §3)
+
+        可见口径与列表一致: 本人全部文章 / 公开广场(已发布且非隐秘) / 所属群组的共享文章(非隐秘)。
+        引用依据为 image_refs 列(保存时从正文抽取的图片 entry_id, 正文已落知识库文件, REQ-023);
+        编辑中尚未保存的新图没有引用, 只有创建者本人可读(由调用方按条目 user_id 放行)。
+        """
+        my_groups = select(LifeGroupMember.group_id).where(LifeGroupMember.user_id == user_id)
+        visible = or_(
+            LifeBlogPost.owner_user_id == user_id,
+            and_(LifeBlogPost.is_public == True, LifeBlogPost.is_private == False),  # noqa: E712
+            and_(LifeBlogPost.group_id.in_(my_groups), LifeBlogPost.is_private == False),  # noqa: E712
+        )
+        statement = (
+            select(LifeBlogPost.id)
+            .where(
+                LifeBlogPost.image_refs.contains(entry_id, autoescape=True),
+                visible,
+            )
+            .limit(1)
+        )
+        return (await session.exec(statement)).first() is not None
 
     @DaoRel
     async def schedule_on_date(

@@ -7,6 +7,9 @@ import type {
   BabyNameReference, BabyNameChartPayload, BabyNameChartResult,
   LifeGroup, LifeGroupMember, LifeGroupModule, ScheduleConflict,
   InviteeUser, GroupInvite, InvitePreview,
+  BlogImageUploadResult, BlogAiPolishPayload, BlogAiPolishResult,
+  BlogAiImagePayload, BlogAiImageResult,
+  BlogCreateResult, BlogUpdateResult, BlogMovePayload, BlogMoveResult,
 } from '../types';
 
 // ============================== 起名参考体系 ==============================
@@ -28,15 +31,44 @@ export const listBlog = (params: LifeListParams) => {
 };
 
 export const createBlog = (data: BlogUpsert) => {
-  return http_base_server.post<{ id: string }>('/life/blog', data);
+  return http_base_server.post<BlogCreateResult>('/life/blog', data);
+};
+
+/** 文章详情: 正文从所属知识库文件读取(含 project_name / content_missing) */
+export const getBlog = (id: string) => {
+  return http_base_server.get<BlogPost>(`/life/blog/${id}`);
 };
 
 export const updateBlog = (id: string, data: BlogUpsert) => {
-  return http_base_server.put<void>(`/life/blog/${id}`, data);
+  return http_base_server.put<BlogUpdateResult>(`/life/blog/${id}`, data);
 };
 
 export const deleteBlog = (id: string) => {
   return http_base_server.delete<void>(`/life/blog/${id}`);
+};
+
+/** 把文章正文文件迁移到其他知识库(需目标库上传权限; 同库 400) */
+export const moveBlog = (id: string, data: BlogMovePayload) => {
+  return http_base_server.post<BlogMoveResult>(`/life/blog/${id}/move`, data);
+};
+
+// ============================== 博客 AI 辅助创作(REQ-022) ==============================
+
+/** 上传本地图片到 /博客图片/<user_id>/, 返回可写入正文 Markdown 的引用路径 */
+export const uploadBlogImage = (file: File) => {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  return http_base_server.post<BlogImageUploadResult>('/life/blog/image', form);
+};
+
+/** 选中文本交 chat 模型按指令优化(非流式) */
+export const polishBlogText = (data: BlogAiPolishPayload) => {
+  return http_base_server.post<BlogAiPolishResult>('/life/blog/ai/polish', data);
+};
+
+/** 生成配图: 文生图; 传 image_entry_id 即以选中图片为参考改图(图生图)。生图耗时 10~60s, 走客户端 300s 默认超时 */
+export const generateBlogImage = (data: BlogAiImagePayload) => {
+  return http_base_server.post<BlogAiImageResult>('/life/blog/ai/image', data);
 };
 
 // ============================== 日程(纯个人) ==============================

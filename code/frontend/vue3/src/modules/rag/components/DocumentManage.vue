@@ -36,6 +36,7 @@
     >
       <span text-sm text-note-green>已选 {{ selectedRows.length }} 篇文档</span>
       <el-button v-if="canWrite" size="small" :loading="batchBusy" @click="handleBatchReparse">批量重新解析</el-button>
+      <el-button v-if="canDelete" size="small" type="primary" plain @click="handleBatchMove">批量迁移</el-button>
       <el-button v-if="canDelete" size="small" type="danger" plain :loading="batchBusy" @click="handleBatchDelete">
         批量删除
       </el-button>
@@ -126,13 +127,14 @@
           {{ formatDate(row.updated_at || row.created_at) }}
         </template>
       </el-table-column>
-      <!-- 操作列: 目录行=打开/重命名/删除; 文件行=文档操作(需 document_id, 旧数据未登记时仅展示提示)
-           写操作按钮按项目权限位隐藏: 重命名/编辑/重新解析需档位>=2, 删除需档位>=3(v4 5.3) -->
-      <el-table-column label="操作" min-width="340" align="center">
+      <!-- 操作列: 目录行=打开/重命名/迁移/删除; 文件行=文档操作(需 document_id, 旧数据未登记时仅展示提示)
+           写操作按钮按项目权限位隐藏: 重命名/编辑/重新解析需档位>=2, 删除/迁移(移出源库)需档位>=3(v4 5.3) -->
+      <el-table-column label="操作" min-width="400" align="center">
         <template #default="{ row }">
           <template v-if="row.is_directory">
             <el-button size="small" type="primary" plain @click="handleOpen(row)">打开</el-button>
             <el-button v-if="canWrite" size="small" type="success" plain @click="handleRenameFolder(row)">重命名</el-button>
+            <el-button v-if="canDelete" size="small" type="primary" plain @click="handleMoveEntry(row)">迁移</el-button>
             <el-button v-if="canDelete" size="small" type="danger" plain @click="handleDeleteFolder(row)">删除</el-button>
           </template>
           <template v-else-if="row.document_id">
@@ -148,6 +150,7 @@
               </el-button>
             </el-tooltip>
             <el-button v-if="canWrite" size="small" plain @click="handleEdit(row)">编辑</el-button>
+            <el-button v-if="canDelete" size="small" type="primary" plain @click="handleMoveEntry(row)">迁移</el-button>
             <el-button v-if="canDelete" size="small" type="danger" plain @click="handleDelete(row)">删除</el-button>
           </template>
           <span v-else text-note-sub text-xs>旧数据(未登记文档)</span>
@@ -201,6 +204,14 @@
         </span>
       </template>
     </el-dialog>
+
+    <!-- 跨知识库迁移(REQ-023): 行内「迁移」与批量「批量迁移」共用 -->
+    <LibraryMoveDialog
+      ref="moveDialogRef"
+      :project-id="projectId"
+      :project-name="projectName"
+      @moved="handleMoved"
+    />
   </div>
 </template>
 
@@ -234,6 +245,7 @@ import type { PaginationParams } from '@/common/types/common'
 import { formatDate } from '@/common/utils/datetime'
 import { useCrudDialog } from '@/common/composables/useCrudDialog'
 import { ElMessage, ElMessageBox, type TableInstance, type UploadRawFile } from 'element-plus'
+import LibraryMoveDialog from './LibraryMoveDialog.vue'
 
 const props = defineProps<{
   /** 所属知识库项目ID */
@@ -701,6 +713,24 @@ const handleBatchDelete = async () => {
   } finally {
     batchBusy.value = false
   }
+}
+
+// ===== 跨知识库迁移(REQ-023): 行内(文件/文件夹)与批量(已勾选文档)共用同一对话框 =====
+const moveDialogRef = ref<InstanceType<typeof LibraryMoveDialog>>()
+
+const handleMoveEntry = (row: RagFileEntry) => {
+  moveDialogRef.value?.open([row.id], row.is_directory ? 'folder' : 'file')
+}
+
+const handleBatchMove = () => {
+  const ids = selectedRows.value.map(r => r.id)
+  if (ids.length) moveDialogRef.value?.open(ids, 'file')
+}
+
+/** 迁移成功: 源库条目已移走, 刷新列表并清空勾选 */
+const handleMoved = () => {
+  clearSelection()
+  fetchData()
 }
 
 onMounted(() => {

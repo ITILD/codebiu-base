@@ -9,7 +9,14 @@ export interface BlogPost {
   id: string
   title: string
   summary: string
+  /** 正文(Markdown)。列表接口不再携带(正文落知识库文件), 由 getBlog 详情读取 */
   content_md: string
+  /** 正文摘要(后端保存时截取, 列表卡片在无摘要时展示) */
+  excerpt?: string
+  /** 正文文件所属知识库ID(默认博客知识库, 可迁移到其他知识库) */
+  project_id?: string | null
+  /** 所属知识库名称(列表/详情附加) */
+  project_name?: string | null
   tags: string[]
   owner_user_id: string
   /** 共享群组ID(空=仅自己) */
@@ -22,6 +29,33 @@ export interface BlogPost {
   is_private: boolean
   created_at: string
   updated_at: string
+  /** 详情: 正文文件已从知识库删除 */
+  content_missing?: boolean
+}
+
+/** 创建文章返回(正文已落默认博客知识库) */
+export interface BlogCreateResult {
+  id: string
+  project_id: string | null
+  parse_warning: string | null
+}
+
+/** 更新文章返回 */
+export interface BlogUpdateResult {
+  detail: string
+  parse_warning: string | null
+}
+
+/** 文章迁移到其他知识库 */
+export interface BlogMovePayload {
+  project_id: string
+}
+
+export interface BlogMoveResult {
+  id: string
+  document_id: string
+  project_id: string
+  parse_warning: string | null
 }
 
 /** 日程事件 */
@@ -79,6 +113,51 @@ export interface BlogUpsert {
   is_public?: boolean
   is_private?: boolean
   group_id?: string | null
+}
+
+// ============================== 博客 AI 辅助创作(REQ-022, 与后端 module_life/do/blog_ai.py 对齐) ==============================
+
+/** 正文中的图片引用前缀(平台相对路径, 读图需鉴权, 经 utils/blogImage 解析为 blob) */
+export const BLOG_IMAGE_URL_PREFIX = '/life/blog/image/'
+
+/** 图片上传 / AI 生图落库后的引用 */
+export interface BlogImageUploadResult {
+  entry_id: string
+  /** 平台相对资源路径, 直接写入正文 Markdown */
+  url: string
+  name: string
+  mime_type: string
+}
+
+/** 选中文本 → chat 优化 */
+export interface BlogAiPolishPayload {
+  text: string
+  /** 润色/扩写/缩写/更正式/纠错或自定义; 空=润色 */
+  instruction?: string
+}
+
+export interface BlogAiPolishResult {
+  text: string
+  model: string
+  instruction: string
+  elapsed: number
+}
+
+/** 文生图; 传 image_entry_id 即以选中图片为参考做图生图改图 */
+export interface BlogAiImagePayload {
+  prompt: string
+  image_entry_id?: string | null
+  size?: string
+}
+
+export interface BlogAiImageResult {
+  entry_id: string
+  url: string
+  prompt: string
+  revised_prompt: string
+  model: string
+  capability: 'image' | 'image_edit'
+  elapsed: number
 }
 
 export interface ScheduleUpsert {

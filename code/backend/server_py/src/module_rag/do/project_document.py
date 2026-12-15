@@ -289,6 +289,12 @@ class ProjectDocumentUpdate(SQLModel):
 
     name: str | None = Field(None, max_length=255, description="原始文件名")
     description: str | None = Field(None, max_length=500, description="文档描述")
+    # 归属与路径: 仅跨库迁移 / 条目移动时由服务层维护(REQ-023)
+    project_id: str | None = Field(None, max_length=50, description="所属项目ID(跨库迁移)")
+    physical_path: str | None = Field(None, description="虚拟目录路径(条目移动后同步)")
+    # 内容元数据: 仅条目内容原地替换后由服务层同步(REQ-023)
+    content_hash: str | None = Field(None, max_length=64, description="内容SHA-256(条目内容替换后同步)")
+    file_size_bytes: int | None = Field(None, description="文件大小(字节, 条目内容替换后同步)")
     parse_status: str | None = Field(None, max_length=20, description="解析状态")
     chunk_count: int | None = Field(None, description="解析生成的分块数量")
     error_message: str | None = Field(

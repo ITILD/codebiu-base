@@ -16,10 +16,13 @@ class TestSandboxApi:
         assert {"timeout_s", "max_output_kb", "max_concurrency", "session_ttl_s", "sessions"} <= set(data)
 
     async def test_probe_runs_real_script(self, client):
+        status = (await client.get("/sandbox/status")).json()
         resp = await client.post("/sandbox/probe")
         assert resp.status_code == 200, resp.text
         data = resp.json()
-        assert data["ok"] is True and data["backend"] == "local" and data["elapsed_ms"] >= 0
+        # 生效后端由通用配置决定(e2b 已配 key 即真实云端探测), 探测结果须与状态接口一致
+        assert data["ok"] is True and data["backend"] == status["active_backend"]
+        assert data["elapsed_ms"] >= 0
 
     async def test_oneshot_returns_changed_files(self, client):
         resp = await client.post(

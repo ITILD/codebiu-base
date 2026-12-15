@@ -32,6 +32,9 @@ from langchain_core.messages import AnyMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
 from module_ai.utils.llm.chat.think import with_think_mode
+from module_agent.skills.hooks import ToolHookContext, run_after_tool_hooks, run_before_tool_hooks
+from module_agent.skills.manifest import tool_name_to_uid
+from module_agent.skills.registry import get_skill
 
 logger = logging.getLogger(__name__)
 
@@ -236,6 +239,34 @@ class AgentRunner:
 
             result.messages.append(ai_message)
             calls = list(getattr(ai_message, "tool_calls", None) or [])
+            invalid_calls = list(getattr(ai_message, "invalid_tool_calls", None) or [])
+            if not calls and invalid_calls and loops < cfg.max_loops and model_calls < cfg.max_model_calls:
+                # 悬空工具调用恢复(REQ-019 批次 7): 参数未通过 schema 解析时回填错误而非收尾,
+                # 让模型修正后重试(不消耗工具预算; 预算不允许重试时落到下方正常收尾)
+                for bad in invalid_calls:
+                    bad_name = str(bad.get("name") or "")
+                    result.messages.append(
+                        ToolMessage(
+                            content=(
+                                f"工具调用参数解析失败: {bad.get('error') or '参数不是合法 JSON'}。"
+                                f"请按 {bad_name} 的参数 schema 重新调用。"
+                            ),
+                            tool_call_id=str(bad.get("id") or bad_name),
+                        )
+                    )
+                    await self._emit(
+                        event_sink,
+                        {
+                            "type": "tool_call",
+                            "tool_name": bad_name,
+                            "arguments": {},
+                            "status": "failed",
+                            "content": f"工具调用参数不合法, 已回填解析错误: {bad.get('error')}",
+                            "elapsed_ms": int((time.monotonic() - step_started) * 1000),
+                        },
+                        result.events,
+                    )
+                continue
             if not calls:
                 # 专家运行时: 取证结束后插入一次自检补证(长思考检查), 预算允许才执行
                 if (
@@ -260,6 +291,50 @@ class AgentRunner:
                 result.stop_reason = StopReason.COMPLETED
                 break
 
+            # 只读技能批量并行(REQ-019 批次 7): 全部已注册且声明无副作用、且不超工具预算时
+            # 同轮并行执行, 结果仍按模型给出的调用顺序回填; 否则走下方串行路径(含预算触顶即停)
+            if (
+                len(calls) >= 2
+                and tool_calls + len(calls) <= cfg.max_tool_calls
+                and all(
+                    self._parallel_safe(self._find_tool(tools, call)) for call in calls
+                )
+            ):
+                tool_calls += len(calls)
+                step_started = time.monotonic()
+                outcomes = await asyncio.gather(
+                    *(self._call_tool(self._find_tool(tools, call), dict(call.get("args") or {}), cfg) for call in calls)
+                )
+                for call, (result_text, status) in zip(calls, outcomes):
+                    name = str(call.get("name") or "")
+                    args = dict(call.get("args") or {})
+                    call_id = str(call.get("id") or f"{name}-{tool_calls}")
+                    result.messages.append(ToolMessage(content=self._truncate(result_text), tool_call_id=call_id))
+                    result.tool_calls.append(
+                        {
+                            "name": name,
+                            "args": args,
+                            "status": status,
+                            "result_preview": result_text[:TOOL_EVENT_PREVIEW_CHARS],
+                        }
+                    )
+                    await self._emit(
+                        event_sink,
+                        {
+                            "type": "tool_call",
+                            "tool_name": name,
+                            "arguments": args,
+                            "status": status,
+                            "content": self._tool_event_text(name, args, result_text),
+                            "result_preview": result_text[:TOOL_EVENT_PREVIEW_CHARS],
+                            "think_level": think_level,
+                            "elapsed_ms": int((time.monotonic() - step_started) * 1000),
+                            "parallel": True,
+                        },
+                        result.events,
+                    )
+                continue  # 本轮工具全部并行执行完, 继续下一轮规划
+
             for call in calls:
                 # 规则 1: 工具调用预算触顶即停(优雅收尾, 保留已得证据)
                 if tool_calls >= cfg.max_tool_calls:
@@ -277,16 +352,9 @@ class AgentRunner:
                     break
 
                 name = str(call.get("name") or "")
-                args = call.get("args") or {}
-                if isinstance(args, str):
-                    import json
-
-                    try:
-                        args = json.loads(args)
-                    except json.JSONDecodeError:
-                        args = {}
+                args = dict(call.get("args") or {})
                 call_id = str(call.get("id") or f"{name}-{tool_calls}")
-                tool = next((t for t in tools if t.name == name), None)
+                tool = self._find_tool(tools, call)
 
                 if tool is None:
                     result_text = f"工具不存在: {name}"
@@ -340,10 +408,36 @@ class AgentRunner:
 
     # ── 内部 ──
 
+    @staticmethod
+    def _find_tool(tools: list[BaseTool], call: dict) -> BaseTool | None:
+        name = str(call.get("name") or "")
+        return next((t for t in tools if t.name == name), None)
+
+    @staticmethod
+    def _parallel_safe(tool: BaseTool | None) -> bool:
+        """工具是否声明为只读/无副作用(side_effects none|read)且可与其他只读工具同轮并行"""
+        if tool is None:
+            return False
+        meta = getattr(tool, "metadata", None) or {}
+        manifest = meta.get("skill_manifest") if isinstance(meta, dict) else None
+        if manifest is None:
+            manifest = get_skill(tool_name_to_uid(tool.name))
+        return bool(manifest is not None and getattr(manifest, "parallel_safe", False))
+
     async def _call_tool(
         self, tool: BaseTool, args: dict, cfg: ModeConfig
     ) -> tuple[str, str]:
-        """调用单个工具(独立硬超时, 超时按 transient 处理)"""
+        """调用单个工具(独立硬超时, 超时按 transient 处理); 前后经生命周期钩子"""
+        hook_ctx = ToolHookContext(
+            tool_name=tool.name,
+            args=args,
+            skill_uid=tool_name_to_uid(tool.name),
+            runtime=str(cfg.runtime_key or ""),
+        )
+        denied = await run_before_tool_hooks(hook_ctx)
+        if denied:
+            logger.info("工具 %s 被 before 钩子拒绝: %s", tool.name, denied)
+            return f"[调用失败:permanent] 工具调用被钩子拒绝: {denied}", "failed"
         try:
             raw = await asyncio.wait_for(
                 tool.ainvoke(args), timeout=cfg.tool_timeout_s
@@ -354,7 +448,8 @@ class AgentRunner:
         except Exception as e:
             logger.warning("智能体工具 %s 执行失败: %s", tool.name, e)
             return f"[调用失败:permanent] 工具执行失败: {e}", "failed"
-        return str(raw if raw is not None else ""), "success"
+        result = str(raw if raw is not None else "")
+        return await run_after_tool_hooks(hook_ctx, result), "success"
 
     async def _single_shot(
         self,

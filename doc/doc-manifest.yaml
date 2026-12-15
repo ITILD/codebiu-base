@@ -4,7 +4,7 @@
 # 维护：新增/移动文档、新增模块、接口/表/权限/配置变化时同步更新。
 
 version: 1
-updated: "2026-12-14"
+updated: "2026-12-15"
 ai_entry: README_AI.md
 authority: doc/README.md
 skills_dir: doc/05-开发skill
@@ -70,8 +70,23 @@ docs:
   - id: ai-platform-arch
     path: doc/02-设计文档/04-AI能力平台架构设计.md
     layer: project
-    authority_for: [model-layer, skill-layer, agent-layer, skill-runtime, three-layer-contract, classification-tree]
-    sync_triggers: [model-change, skill-change, agent-change, runtime-change, contract-change]
+    authority_for: [model-layer, skill-layer, agent-layer, skill-runtime, three-layer-contract, classification-tree, sandbox-layer, library-mount]
+    sync_triggers: [model-change, skill-change, agent-change, runtime-change, contract-change, sandbox-backend-change, library-mount-change]
+  - id: req-021-library-mount
+    path: doc/02-设计文档/requirements/REQ-021-统一文件库与沙箱融合.md
+    layer: project
+    authority_for: [library-kind, rustfs-storage-binding, sandbox-library-mount, library-writeback-permission]
+    sync_triggers: [library-kind-change, mount-mode-change, writeback-permission-change, library-api-change]
+  - id: req-022-blog-ai
+    path: doc/02-设计文档/requirements/REQ-022-博客富文本与AI辅助创作.md
+    layer: project
+    authority_for: [blog-rich-text, blog-ai-polish, blog-ai-image, blog-image-visibility]
+    sync_triggers: [blog-editor-change, blog-ai-api-change, blog-image-visibility-change]
+  - id: req-023-library-transfer
+    path: doc/02-设计文档/requirements/REQ-023-博客入库与知识库文件迁移.md
+    layer: project
+    authority_for: [blog-library-store, default-blog-kb, library-entry-move, library-reparse-on-move, replace-entry-content]
+    sync_triggers: [blog-store-change, blog-kb-category-change, library-move-api-change, library-move-permission-change, entry-content-replace-change]
   - id: dial-agent-protocol
     path: doc/02-设计文档/05-对话智能体与执行协议设计.md
     layer: project
@@ -192,12 +207,63 @@ code_sync:
   - code: code/backend/server_py/src/module_rag/controller/rag_chat.py
     docs: [doc/02-设计文档/04-AI能力平台架构设计.md, doc/02-设计文档/requirements/REQ-020-通用沙箱能力.md]
     triggers: [router-change, sandbox-session-change]
+  - code: code/backend/server_py/src/module_file/service/filesystem.py
+    docs: [doc/02-设计文档/requirements/REQ-021-统一文件库与沙箱融合.md, doc/02-设计文档/04-AI能力平台架构设计.md]
+    triggers: [file-content-change, entry-content-replace, storage-change]
+  - code: code/backend/server_py/src/module_rag/do/project.py
+    docs: [doc/02-设计文档/requirements/REQ-021-统一文件库与沙箱融合.md]
+    triggers: [library-kind-change, schema-change]
+  - code: code/backend/server_py/src/module_rag/service/project_document.py
+    docs: [doc/02-设计文档/requirements/REQ-021-统一文件库与沙箱融合.md, doc/02-设计文档/requirements/REQ-018-AI能力平台架构.md]
+    triggers: [library-kind-change, ingest-dispatch-change, parse-status-change]
+  - code: code/backend/server_py/src/module_agent/service/runner.py
+    docs: [doc/02-设计文档/requirements/REQ-019-对话智能体与执行协议.md, doc/02-设计文档/04-AI能力平台架构设计.md]
+    triggers: [agent-loop-change, context-compaction-change, tool-hook-change]
+  - code: code/backend/server_py/src/module_agent/service/agent_runner.py
+    docs: [doc/02-设计文档/requirements/REQ-019-对话智能体与执行协议.md, doc/02-设计文档/05-对话智能体与执行协议设计.md]
+    triggers: [agent-loop-change, parallel-tool-change]
+  - code: code/backend/server_py/src/module_agent/service/context_compaction.py
+    docs: [doc/02-设计文档/requirements/REQ-019-对话智能体与执行协议.md, doc/02-设计文档/04-AI能力平台架构设计.md]
+    triggers: [context-compaction-change]
+  - code: code/backend/server_py/src/module_agent/skills/hooks.py
+    docs: [doc/02-设计文档/requirements/REQ-019-对话智能体与执行协议.md, doc/02-设计文档/04-AI能力平台架构设计.md]
+    triggers: [tool-hook-change]
   - code: code/backend/server_py/src/common/config/lifespan.py
     docs: [code/backend/server_py/doc/dev/03-配置与初始化.md, deveops/运维手册/配置与数据库初始化.md]
     triggers: [startup-order-change, seed-change]
   - code: code/backend/server_py/alembic/versions
     docs: [code/backend/server_py/doc/dev/04-数据库迁移.md, doc/02-设计文档/02-总体架构与功能设计.md]
     triggers: [schema-change, migration-added]
+  - code: code/backend/server_py/src/module_life/service/blog_ai.py
+    docs: [doc/02-设计文档/requirements/REQ-022-博客富文本与AI辅助创作.md, doc/02-设计文档/04-AI能力平台架构设计.md]
+    triggers: [blog-ai-polish, blog-ai-image, blog-image-visibility, blog-image-store]
+  - code: code/backend/server_py/src/module_life/controller/blog_ai.py
+    docs: [doc/02-设计文档/requirements/REQ-022-博客富文本与AI辅助创作.md]
+    triggers: [router-change, blog-ai-api-change, blog-image-visibility-change]
+  - code: code/backend/server_py/src/module_life/do/blog_ai.py
+    docs: [doc/02-设计文档/requirements/REQ-022-博客富文本与AI辅助创作.md]
+    triggers: [blog-ai-request-response-change, blog-image-limit-change]
+  - code: code/backend/server_py/src/module_rag/service/library.py
+    docs: [doc/02-设计文档/requirements/REQ-023-博客入库与知识库文件迁移.md, doc/02-设计文档/04-AI能力平台架构设计.md]
+    triggers: [library-move-flow-change, library-reparse-change, blog-library-store-change]
+  - code: code/backend/server_py/src/module_life/service/blog.py
+    docs: [doc/02-设计文档/requirements/REQ-023-博客入库与知识库文件迁移.md]
+    triggers: [blog-store-change, blog-lazy-migration-change, blog-image-refs-change]
+  - code: code/backend/server_py/src/module_life/controller/blog.py
+    docs: [doc/02-设计文档/requirements/REQ-023-博客入库与知识库文件迁移.md]
+    triggers: [router-change, blog-api-change, blog-move-permission-change]
+  - code: code/backend/server_py/src/module_rag/do/project.py
+    docs: [doc/02-设计文档/requirements/REQ-023-博客入库与知识库文件迁移.md]
+    triggers: [blog-kb-category-change, kb-category-change]
+  - code: code/backend/server_py/src/module_file/service/filesystem.py
+    docs: [doc/02-设计文档/requirements/REQ-021-统一文件库与沙箱融合.md, doc/02-设计文档/requirements/REQ-023-博客入库与知识库文件迁移.md]
+    triggers: [entry-content-replace-change, file-service-api-change]
+  - code: code/frontend/vue3/src/modules/rag/components/LibraryMoveDialog.vue
+    docs: [doc/02-设计文档/requirements/REQ-023-博客入库与知识库文件迁移.md]
+    triggers: [library-move-ui-change]
+  - code: code/frontend/vue3/src/modules/life/components/RichTextEditor.vue
+    docs: [doc/02-设计文档/requirements/REQ-022-博客富文本与AI辅助创作.md]
+    triggers: [blog-editor-change, blog-ai-menu-change]
   - code: code/backend/server_py/config.yaml
     docs: [code/backend/server_py/doc/dev/03-配置与初始化.md, deveops/运维手册/配置与数据库初始化.md]
     triggers: [config-key-change, default-change]

@@ -110,7 +110,25 @@ class LifeBlogPost(SQLModel, table=True):
     )
     title: str = Field(..., max_length=200, index=True, description="标题")
     summary: str = Field(default="", max_length=500, description="摘要")
-    content_md: str = Field(default="", description="正文(Markdown)")
+    content_md: str = Field(
+        default="",
+        description="正文(Markdown)——存量字段: 正文已落知识库文件(REQ-023), 新文章不再写入, 懒迁移后清空",
+    )
+    # ===== REQ-023: 正文落知识库(默认博客知识库, RustFS 经 module_file) =====
+    document_id: str | None = Field(
+        default=None, max_length=50, index=True,
+        description="正文文件的知识库文档ID(project_document.id); NULL=存量未迁移",
+    )
+    project_id: str | None = Field(
+        default=None, max_length=50, index=True,
+        description="正文文件当前所属知识库ID(冗余自 project_document.project_id)",
+    )
+    excerpt: str = Field(
+        default="", max_length=500, description="正文摘要(保存时截取, 列表卡片用, 正文离开 DB 后的展示兜底)"
+    )
+    image_refs: str = Field(
+        default="", description="正文引用的博客图片 entry_id(空白分隔); 图片可见性查询依据(REQ-022 §3 口径延续)"
+    )
     tags: list[str] = Field(
         default_factory=list,
         sa_column=Column(JSON, nullable=False),

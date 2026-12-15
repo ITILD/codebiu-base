@@ -7,10 +7,12 @@
 4. 图像附件 → 动态生成 python 脚本做二值化 → 下一轮继续处理后一张图(cv2 就绪才跑)
 共同验证: 会话工作区跨轮续跑、变更文件回传、附件投放路径约定 attachments/、
 产物清单(跨执行累积 + 交付物白名单 + 下载 URL)供问答 FILE_GEN 回传。
+同一套场景在 E2B 云沙箱上复跑(TestE2BWorkspaceLive, 需 CODEBIU_E2B_LIVE_TEST=1 显式开启, 计费)。
 """
 
 import importlib.util
 import io
+import os
 import shutil
 import uuid
 import zipfile
@@ -446,6 +448,121 @@ class TestPackageScriptSeeding:
         finally:
             hub.PACKAGE_ASSETS.pop("pack.demo", None)
             await manager.close_session(ctx.sandbox_session_id)
+
+
+# ############################## E2B 云沙箱实跑(显式开启, 真实创建沙箱计费) ##############################
+NODE_REQUIRE_CHECK = r"""
+console.log(JSON.stringify({ ok: true, pptxgenjs: require.resolve("pptxgenjs").includes("pptxgenjs"), docx: require.resolve("docx").includes("docx") }));
+"""
+
+
+@pytest.fixture
+async def e2b_manager():
+    """E2B 云端实跑: CODEBIU_E2B_LIVE_TEST=1 开启; key 取 E2B_API_KEY, 否则走通用配置(DB, 与应用真实路径一致)
+
+    关闭 fallback_to_local: 模板/密钥/网络问题时直接失败, 不被本地回退掩盖。
+    """
+    if os.environ.get("CODEBIU_E2B_LIVE_TEST") != "1":
+        pytest.skip("未设置 CODEBIU_E2B_LIVE_TEST=1, 跳过 E2B 云端实跑用例(真实创建沙箱, 计费)")
+    m = get_manager()
+    env_key = os.environ.get("E2B_API_KEY", "").strip()
+    if env_key:
+        m.override_settings(
+            SandboxSettings(backend="e2b", fallback_to_local=False, e2b={"api_key": env_key, "timeout_s": 240})
+        )
+    else:
+        current = await m.settings()
+        m.override_settings(current.model_copy(update={"backend": "e2b", "fallback_to_local": False}))
+    status = await m.status()
+    if not status["backends"]["e2b"]["available"]:
+        m.override_settings(None)
+        pytest.skip(f"E2B 不可用: {status['backends']['e2b']['detail']}")
+    yield m
+    m.override_settings(None)
+
+
+class TestE2BWorkspaceLive:
+    """同一套本地沙箱场景在 E2B 上跑通: 官方模板自带 openpyxl/cv2/zip, 技能包 node 依赖由后端自动安装"""
+
+    async def test_office_multi_turn_on_e2b(self, e2b_manager):
+        """PPTX/DOCX/XLSX 多轮创建→修改, 产物按字节回读完整, 变更清单与本地口径一致"""
+        sid = _session_id()
+        try:
+            session = await e2b_manager.open_session(sid)
+            assert session.backend.key == "e2b" and session.fallback_from is None
+            check = await e2b_manager.run_script(
+                code=NODE_REQUIRE_CHECK, language="node", stdin="{}", session_id=sid, timeout_s=60
+            )
+            assert '"ok":true' in check["stdout"].replace(" ", ""), check["stderr"]
+
+            created = await e2b_manager.run_script(
+                code=NODE_CREATE_PPTX, language="node", stdin="{}", session_id=sid, timeout_s=60
+            )
+            assert created["exit_code"] == 0, created["stderr"]
+            assert "deck.pptx" in created["changes"]["added"]
+            edited = await e2b_manager.run_script(
+                code=BASH_EDIT_SLIDE, language="bash", stdin="{}", session_id=sid, timeout_s=60
+            )
+            assert edited["exit_code"] == 0, edited["stderr"]
+            assert "deck.pptx" in edited["changes"]["modified"]
+            with zipfile.ZipFile(io.BytesIO(await session.read_file("deck.pptx"))) as deck:
+                assert "第二页标题(已修改)" in deck.read("ppt/slides/slide1.xml").decode("utf-8")
+
+            created = await e2b_manager.run_script(
+                code=NODE_CREATE_DOCX, language="node", stdin="{}", session_id=sid, timeout_s=60
+            )
+            assert created["exit_code"] == 0, created["stderr"]
+            edited = await e2b_manager.run_script(
+                code=BASH_EDIT_DOCX, language="bash", stdin="{}", session_id=sid, timeout_s=60
+            )
+            assert edited["exit_code"] == 0, edited["stderr"]
+            assert "report.docx" in edited["changes"]["modified"]
+            with zipfile.ZipFile(io.BytesIO(await session.read_file("report.docx"))) as doc:
+                assert "季度报告标题(已修改)" in doc.read("word/document.xml").decode("utf-8")
+
+            await e2b_manager.run_script(
+                code=PY_CREATE_XLSX, language="python", stdin="{}", session_id=sid, timeout_s=60
+            )
+            await e2b_manager.run_script(
+                code=PY_EDIT_XLSX, language="python", stdin="{}", session_id=sid, timeout_s=60
+            )
+            from openpyxl import load_workbook
+
+            workbook = load_workbook(io.BytesIO(await session.read_file("report.xlsx")))
+            assert workbook["明细"]["B2"].value == 20
+            assert workbook["明细"]["B4"].value == "第二轮新增"
+
+            recent = {item["path"] for item in session.take_recent_changes()}
+            assert {"deck.pptx", "report.docx", "report.xlsx"} <= recent
+            assert not any(path.startswith("_codebiu_") for path in recent)
+        finally:
+            await e2b_manager.close_session(sid)
+
+    async def test_attachment_processing_and_deliverables_on_e2b(self, e2b_manager):
+        """附件投放 attachments/ → cv2 处理 → 二进制产物回读完整 → 产物清单生成下载 URL"""
+        conversation_id = f"conv-{uuid.uuid4().hex[:8]}"
+        sid = f"agent-{conversation_id}"
+        try:
+            session = await e2b_manager.open_session(sid)
+            await session.put_files({"attachments/sample.png": _sample_png()})
+            first = await e2b_manager.run_script(
+                code=PY_BINARIZE, language="python", stdin="{}", session_id=sid, timeout_s=60
+            )
+            assert first["exit_code"] == 0, first["stderr"]
+            assert "out/binary.png" in first["changes"]["added"]
+            data = await session.read_file("out/binary.png")
+            assert data[:4] == b"\x89PNG", "二进制产物回读损坏(SDK 需以 bytes 读取)"
+
+            from module_rag.service.rag_chat import RagChatService
+
+            service = RagChatService.__new__(RagChatService)
+            files = await service._collect_sandbox_files(conversation_id)
+            assert {item["name"] for item in files} == {"binary.png"}
+            assert files[0]["size"] == len(data)
+            assert files[0]["url"].startswith(f"/rag/rag-chat/{conversation_id}/sandbox-files/out/")
+            assert {info.path for info in await session.list_files()} >= {"attachments/sample.png", "out/binary.png"}
+        finally:
+            await e2b_manager.close_session(sid)
 
 
 class TestAttachmentSeeding:

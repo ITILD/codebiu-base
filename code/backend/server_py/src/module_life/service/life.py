@@ -34,8 +34,9 @@ _MODULE_OF_MODEL = {
 
 
 def _with_owner_name(row, owner_name: str) -> dict:
-    """表模型 → 响应字典(附加作者展示名, 前端共享列表直接可用)"""
+    """表模型 → 响应字典(附加作者展示名, 前端共享列表直接可用; 内部派生列不外泄)"""
     data = row.model_dump()
+    data.pop("image_refs", None)
     data["owner_name"] = owner_name or row.owner_user_id
     return data
 

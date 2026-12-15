@@ -128,11 +128,14 @@
               </div>
               <span v-ellipsis font-medium text-note text-base leading-snug>{{ post.title }}</span>
               <p v-ellipsis:2 text-sm text-note-sub leading-relaxed m-0 min-h-10>
-                {{ post.summary || '暂无摘要' }}
+                {{ post.summary || post.excerpt || '暂无摘要' }}
               </p>
               <div flex flex-wrap gap-1 min-h-6>
                 <el-tag v-for="t in post.tags.slice(0, 3)" :key="t" size="small" effect="plain">
                   # {{ t }}
+                </el-tag>
+                <el-tag v-if="post.project_name" size="small" type="info" effect="plain" :title="`所属知识库: ${post.project_name}`">
+                  {{ post.project_name }}
                 </el-tag>
               </div>
               <div flex items-center justify-between pt-2 border-t border-note>
@@ -141,6 +144,7 @@
                   <el-button link type="primary" size="small" @click="blogDialogRef?.open(post)">
                     编辑
                   </el-button>
+                  <el-button link type="primary" size="small" @click="handleMoveBlog(post)">迁移</el-button>
                   <el-button
                     link :type="post.is_public ? 'warning' : 'success'" size="small"
                     @click="togglePublish(post)"
@@ -177,7 +181,7 @@
                 <el-tag v-if="post.is_private" size="small" type="info" effect="plain">隐秘</el-tag>
               </div>
               <p v-ellipsis:2 text-sm text-note-sub leading-relaxed m-0>
-                {{ post.summary || post.content_md.slice(0, 80) }}
+                {{ post.summary || post.excerpt || '暂无摘要' }}
               </p>
               <div flex flex-wrap gap-1>
                 <el-tag v-for="t in post.tags.slice(0, 4)" :key="t" size="small" effect="plain">
@@ -492,11 +496,22 @@
             {{ readingPost.owner_name || '成员' }}
           </el-tag>
           <el-tag v-for="t in readingPost.tags" :key="t" size="small" effect="plain"># {{ t }}</el-tag>
+          <el-tag v-if="readingPost.project_name" size="small" type="info" effect="plain">
+            知识库: {{ readingPost.project_name }}
+          </el-tag>
           <span text-xs text-note-sub>{{ formatDate(readingPost.updated_at) }}</span>
         </div>
         <el-divider m-0 />
-        <!-- Markdown 渲染(消毒后 v-html) -->
-        <div class="markdown-body" v-html="readingPostHtml" />
+        <!-- Markdown 渲染(消毒后 v-html); 博客图片为鉴权资源, 渲染后由 hydrateLifeImages 换成 blob 地址 -->
+        <el-alert
+          v-if="readingPost.content_missing"
+          type="warning"
+          :closable="false"
+          show-icon
+          title="正文文件已从知识库删除, 当前显示为兜底内容; 重新编辑保存可恢复"
+          class="mb-2"
+        />
+        <div v-loading="readingLoading" ref="readingBodyRef" class="markdown-body" v-html="readingPostHtml" />
         <div
           v-if="isGroupView ? readingPost.owner_user_id === currentUserId : blogScope === 'mine'"
           flex justify-end gap-2 pt-2
@@ -510,12 +525,21 @@
           <el-button v-else type="primary" link @click="togglePublish(readingPost); blogReaderVisible = false">
             发布
           </el-button>
+          <el-button link type="primary" @click="handleMoveBlog(readingPost)">迁移到知识库</el-button>
         </div>
       </div>
     </el-drawer>
 
     <!-- 编辑对话框(新建内容默认写入当前共享空间) -->
     <BlogEditDialog ref="blogDialogRef" :group-id="activeGroupId" @saved="loadBlog()" />
+    <!-- 文章迁移到其他知识库(REQ-023): 复用知识库选择对话框, 迁移调用走博客接口 -->
+    <LibraryMoveDialog
+      ref="blogMoveDialogRef"
+      :project-id="movingPost?.project_id ?? ''"
+      :project-name="movingPost?.project_name ?? ''"
+      :custom-move="moveBlogToProject"
+      @moved="onBlogMoved"
+    />
     <ScheduleEditDialog ref="schedDialogRef" :group-id="activeGroupId" @saved="loadSchedule()" />
     <AccountEditDialog ref="acctDialogRef" :group-id="activeGroupId" @saved="loadAcctAll()" />
     <GroupManageDialog ref="groupDialogRef" @changed="handleGroupChanged" />
@@ -529,8 +553,9 @@ import { marked } from 'marked'
 import InkPageHead from '@/common/components/decor/InkPageHead.vue'
 import { sanitizeHtml } from '@/common/utils/sanitize'
 import { useAuthStore } from '@/common/stores/auth'
+import { hydrateLifeImages, prepareLifeImageHtml } from '../utils/blogImage'
 import {
-  listBlog, deleteBlog, updateBlog, listSchedule, deleteSchedule,
+  listBlog, deleteBlog, updateBlog, getBlog, moveBlog, listSchedule, deleteSchedule,
   listAccount, deleteAccount, getAccountSummary,
   listGroups, getGroupConflicts,
 } from '../api/life'
@@ -539,6 +564,7 @@ import type {
   LifeGroup, ScheduleConflict,
 } from '../types'
 import BlogEditDialog from '../components/BlogEditDialog.vue'
+import LibraryMoveDialog from '@/modules/rag/components/LibraryMoveDialog.vue'
 import ScheduleEditDialog from '../components/ScheduleEditDialog.vue'
 import AccountEditDialog from '../components/AccountEditDialog.vue'
 import GroupManageDialog from '../components/GroupManageDialog.vue'
@@ -717,7 +743,7 @@ const togglePublish = async (post: BlogPost) => {
 
 const handleDeleteBlog = async (post: BlogPost) => {
   try {
-    await ElMessageBox.confirm(`确定删除文章「${post.title}」吗？`, '删除文章', {
+    await ElMessageBox.confirm(`确定删除文章「${post.title}」吗？知识库中的正文文件将一并删除。`, '删除文章', {
       type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
     })
     await deleteBlog(post.id)
@@ -728,16 +754,55 @@ const handleDeleteBlog = async (post: BlogPost) => {
   }
 }
 
+/** 文章迁移到其他知识库(REQ-023): 复用知识库选择对话框, 迁移调用走博客接口 */
+const blogMoveDialogRef = ref<InstanceType<typeof LibraryMoveDialog>>()
+const movingPost = ref<BlogPost | null>(null)
+const handleMoveBlog = (post: BlogPost) => {
+  movingPost.value = post
+  blogMoveDialogRef.value?.open([post.id], 'file')
+}
+const moveBlogToProject = (targetProjectId: string) => {
+  if (!movingPost.value) return Promise.reject(new Error('未选择文章'))
+  return moveBlog(movingPost.value.id, { project_id: targetProjectId })
+}
+const onBlogMoved = async () => {
+  const movedId = movingPost.value?.id
+  await loadBlog()
+  // 抽屉打开中: 用新归属刷新详情
+  const current = readingPost.value
+  if (blogReaderVisible.value && current && current.id === movedId) await openBlogDetail(current)
+}
+
 // 阅读抽屉
 const blogReaderVisible = ref(false)
 const readingPost = ref<BlogPost | null>(null)
+const readingLoading = ref(false)
+const readingBodyRef = ref<HTMLElement>()
 const readingPostHtml = computed(() =>
-  readingPost.value ? sanitizeHtml(marked.parse(readingPost.value.content_md || '') as string) : ''
+  readingPost.value
+    ? prepareLifeImageHtml(sanitizeHtml(marked.parse(readingPost.value.content_md || '') as string))
+    : '',
 )
+// 抽屉打开或正文变化后(DOM 已更新)再填充图片 blob, 否则抽屉未挂载时查不到 img
+watch([readingPostHtml, blogReaderVisible], async () => {
+  await nextTick()
+  hydrateLifeImages(readingBodyRef.value)
+})
 
-const openBlogDetail = (post: BlogPost) => {
+/** 打开阅读抽屉: 正文落知识库后列表不携带正文, 需拉详情(失败时退回列表行内容) */
+const openBlogDetail = async (post: BlogPost) => {
   readingPost.value = post
   blogReaderVisible.value = true
+  readingLoading.value = true
+  try {
+    const detail = await getBlog(post.id)
+    if (readingPost.value?.id === detail.id) readingPost.value = detail
+  } catch (error) {
+    console.error('加载文章正文失败:', error)
+    ElMessage.error('加载文章正文失败')
+  } finally {
+    readingLoading.value = false
+  }
 }
 
 // ============================== 日程 ==============================

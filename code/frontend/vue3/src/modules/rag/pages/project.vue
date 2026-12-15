@@ -228,6 +228,7 @@ const categoryTagType = (value: string) => {
     case KbCategory.COMPANY:
       return 'warning'
     case KbCategory.TEMP:
+    case KbCategory.BLOG:
       return 'info'
     default:
       return 'primary'

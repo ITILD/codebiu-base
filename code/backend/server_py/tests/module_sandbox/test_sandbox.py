@@ -10,12 +10,14 @@ import json
 import subprocess
 import time
 import uuid
+from types import SimpleNamespace
 
 import pytest
 
-from common.config.dynamic.schemas import SandboxSettings
+from common.config.dynamic.schemas import E2BSandboxSettings, SandboxSettings
 from module_sandbox import ExecRequest, SandboxError, get_manager, parse_stdout
 from module_sandbox.service.base import fingerprint, safe_relpath
+from module_sandbox.service.e2b import E2BBackend
 from module_sandbox.service.local import LocalBackend
 
 
@@ -322,3 +324,82 @@ class TestLocalBackendOpenClose:
         assert ws.exists()
         await backend.close()
         assert not ws.exists()
+
+
+def _fake_sbx(*, install_exit: int = 0) -> SimpleNamespace:
+    """最小 AsyncSandbox 替身: 记录文件写入与命令; npm install 按给定退出码返回(不连云端)"""
+    log = {"commands": [], "written": {}}
+
+    class _Files:
+        async def write(self, path, data):
+            log["written"][path] = bytes(data)
+
+        async def read(self, path, **kwargs):
+            log.setdefault("reads", []).append((path, kwargs))
+            return bytearray(b"\x89PNG\r\n\x1a\n")
+
+    class _Commands:
+        async def run(self, cmd, **kwargs):
+            log["commands"].append((cmd, kwargs))
+            if install_exit and "npm install" in cmd:  # SDK 对非零退出码抛异常而非返回结果
+                raise RuntimeError(f"CommandExitException: Command exited with code {install_exit} and error: npm ERR!")
+            return SimpleNamespace(exit_code=0, stdout="", stderr="")
+
+    return SimpleNamespace(files=_Files(), commands=_Commands(), log=log)
+
+
+class TestE2BBackendContract:
+    """e2b 后端与 SDK v2 / 官方模板的契约细节(不连云端, 用替身沙箱验证调用参数)"""
+
+    def test_default_template_is_v1(self):
+        """官方模板名 code-interpreter-v1(旧名 code-interpreter 已 404): schema 默认与后端默认一致"""
+        assert E2BSandboxSettings().template == "code-interpreter-v1"
+        assert E2BBackend(api_key="k")._template == "code-interpreter-v1"
+        assert E2BBackend(api_key="k", template="  ")._template == "code-interpreter-v1"
+
+    async def test_read_file_reads_bytes(self):
+        """SDK v2 files.read 默认 text 会损坏二进制: 必须以 format="bytes" 读取并转回 bytes"""
+        sbx = _fake_sbx()
+        backend = E2BBackend(api_key="k")
+        backend._sbx = sbx
+        data = await backend.read_file("out/图.png")
+        assert isinstance(data, bytes) and data.startswith(b"\x89PNG")
+        assert sbx.log["reads"] == [("/tmp/codebiu_ws/out/图.png", {"format": "bytes"})]
+
+    async def test_prepare_node_modules_success_sets_env(self):
+        """会话打开: 技能包 node 依赖装到工作区外 → 执行时经 NODE_PATH 注入(与 local 预装目录同版本)"""
+        sbx = _fake_sbx(install_exit=0)
+        backend = E2BBackend(api_key="k")
+        backend._sbx = sbx
+        await backend._prepare_node_modules()
+        assert backend._node_path == "/tmp/codebiu_node/node_modules"
+        assert backend._envs() == {"NODE_PATH": "/tmp/codebiu_node/node_modules"}
+        (cmd, _kwargs), = sbx.log["commands"]
+        assert "npm install" in cmd and "pptxgenjs@4.0.1" in cmd and "docx@9.16.2" in cmd
+        assert "/tmp/codebiu_ws" not in cmd  # 不进工作区, 否则会污染产物清单与文件列表
+
+    async def test_prepare_node_modules_failure_keeps_sandbox_usable(self, caplog):
+        """npm 不可用/安装失败(非零退出)只告警: python/bash 仍可执行, node 技能脚本以找不到模块显式失败"""
+        sbx = _fake_sbx(install_exit=3)
+        backend = E2BBackend(api_key="k")
+        backend._sbx = sbx
+        with caplog.at_level("WARNING"):
+            await backend._prepare_node_modules()
+        assert backend._node_path is None and backend._envs() is None
+        assert any("node 依赖安装失败" in r.message and "code 3" in r.message for r in caplog.records)
+        result = await backend.run(ExecRequest(language="python", code="print('ok')"))
+        assert result.exit_code == 0
+
+    async def test_run_injects_node_path_and_writes_entry(self):
+        """执行: 入口脚本写入工作区, 命令以工作区为 cwd 且携带 NODE_PATH"""
+        sbx = _fake_sbx(install_exit=0)
+        backend = E2BBackend(api_key="k")
+        backend._sbx = sbx
+        await backend._prepare_node_modules()
+        sbx.log["commands"].clear()
+        result = await backend.run(ExecRequest(language="node", code="console.log(1)"))
+        assert result.exit_code == 0
+        assert sbx.log["written"]["/tmp/codebiu_ws/_codebiu_entry.js"] == b"console.log(1)"
+        cmd, kwargs = sbx.log["commands"][-1]
+        assert cmd == "cd /tmp/codebiu_ws && node _codebiu_entry.js"
+        assert kwargs["envs"] == {"NODE_PATH": "/tmp/codebiu_node/node_modules"}

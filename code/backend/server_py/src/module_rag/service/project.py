@@ -32,6 +32,8 @@ logger = logging.getLogger(__name__)
 # 知识库模块在虚拟目录树中的模块根(source_module 标记 + 显示名)
 RAG_MODULE_KEY = "rag"
 RAG_MODULE_LABEL = "知识库"
+# 默认博客知识库名称(每用户至多一个, 博客正文 .md 默认落此, REQ-023)
+BLOG_KB_NAME = "默认博客知识库"
 
 
 async def ensure_project_folder(
@@ -133,6 +135,8 @@ class ProjectService:
             raise ValueError(
                 f"无效的知识库分类 '{project.kb_category}'，允许的值: {'/'.join(KbCategory.values())}"
             )
+        if KbCategory.is_system(project.kb_category):
+            raise ValueError(f"知识库分类 '{project.kb_category}' 由系统自动维护, 不能手工新建")
         # 构造数据库对象，后端设置 created_by
         db_project = Project(
             **project.model_dump(),
@@ -154,6 +158,48 @@ class ProjectService:
         )
         return project_id
 
+    async def ensure_blog_kb(self, user_id: str) -> Project:
+        """
+        确保用户的默认博客知识库存在并返回(每用户至多一个, 博客正文首次落库时惰性创建)
+
+        并发首写由部分唯一索引 uq_project_blog_kb 兜底: 冲突后重查归一。
+        :param user_id: 用户ID(成为项目管理员)
+        :return: 默认博客知识库
+        """
+        existing = await self.project_dao.get_blog_kb(user_id)
+        if existing is not None:
+            return existing
+        try:
+            await self._create_blog_kb(user_id)
+        except Exception as e:
+            existing = await self.project_dao.get_blog_kb(user_id)
+            if existing is None:
+                raise
+            logger.info(f"默认博客知识库并发创建已归一 user={user_id}: {e}")
+        created = await self.project_dao.get_blog_kb(user_id)
+        if created is None:  # pragma: no cover - 创建成功即必有记录
+            raise RuntimeError("默认博客知识库创建失败")
+        return created
+
+    @DaoRel
+    async def _create_blog_kb(self, user_id: str, session: AsyncSession | None = None) -> None:
+        """创建默认博客知识库(项目 + 创建者管理员 + 项目根文件夹, 原子)"""
+        project = Project(
+            name=BLOG_KB_NAME,
+            description="博客正文默认存放的知识库(系统创建, 可改名/整理, 文章可迁移到其他知识库)",
+            is_private=True,
+            kb_category=KbCategory.BLOG.value,
+            created_by=user_id,
+        )
+        project_id = await self.project_dao.add(project, session=session)
+        await self.member_dao.add(
+            ProjectMemberCreate(
+                user_id=user_id, project_id=project_id, role=RagRole.PROJECT_ADMIN
+            ),
+            session=session,
+        )
+        await self.ensure_project_folder(project_id, owner_user_id=user_id, session=session)
+
     @DaoRel
     async def delete(self, project_id: str, session: AsyncSession | None = None):
         """
@@ -166,6 +212,8 @@ class ProjectService:
         :param session: 可选数据库会话(由事务装饰器自动注入)
         """
         project = await self.project_dao.get(project_id, session=session)
+        if project is not None and KbCategory.is_system(project.kb_category):
+            raise ValueError("默认博客知识库由系统维护(博客正文依赖), 不能删除; 可清空其中文件或改名")
 
         # 1. 查所有文档(用于清理内容级口径的物理内容与向量)
         docs = await self.document_dao.list_all_by_project(
@@ -249,6 +297,12 @@ class ProjectService:
             raise ValueError(
                 f"无效的知识库分类 '{project.kb_category}'，允许的值: {'/'.join(KbCategory.values())}"
             )
+        if KbCategory.is_system(project.kb_category):
+            raise ValueError(f"知识库分类 '{project.kb_category}' 由系统自动维护, 不能手工切换")
+        if project.kb_category is not None:
+            current = await self.project_dao.get(project_id)
+            if current is not None and KbCategory.is_system(current.kb_category):
+                raise ValueError("默认博客知识库由系统维护, 不能切换分类")
         # publish 校验: 仅在本次提交确实改变 is_private 时执行
         if project.is_private is not None:
             existing = await self.project_dao.get(project_id)

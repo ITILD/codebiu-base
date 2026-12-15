@@ -10,6 +10,7 @@ from fastapi import (
     Query,
     Request,
 )
+from pydantic import BaseModel, Field
 from common.utils.fastapi_ex.exceptions import BusinessError, NotFoundError
 from fastapi.responses import RedirectResponse, StreamingResponse
 from pathlib import Path
@@ -24,6 +25,8 @@ from module_rag.do.project_document import (
 )
 from module_rag.service.project_document import ProjectDocumentService
 from module_rag.dependencies.project_document import get_project_document_service
+from module_rag.service.library import LibraryService
+from module_rag.dependencies.library import get_library_service
 from module_authorization.dependencies.auth import get_current_user_id
 from module_rag.dependencies.permission import (
     enforce_project_permission,
@@ -50,6 +53,14 @@ from module_task.dependencies.task import get_task_queue_service
 router = APIRouter()
 
 logger = logging.getLogger(__name__)
+
+
+class LibraryMoveRequest(BaseModel):
+    """跨知识库迁移请求(REQ-023)"""
+
+    entry_ids: list[str] = Field(..., min_length=1, description="源库内条目ID(文件或文件夹)")
+    target_project_id: str = Field(..., description="目标知识库ID")
+    target_pid: str | None = Field(default=None, description="目标父目录ID(空=目标库根文件夹)")
 
 
 async def _dispatch_parse_task(
@@ -460,6 +471,46 @@ async def delete_project_folder(
     :param service: 文档服务依赖注入
     """
     await service.delete_folder(project_id, folder_id)
+
+
+@router.post(
+    "/{project_id}/entries/move",
+    summary="跨知识库迁移文件/文件夹(条目移动 + 文档归属 + 旧向量清理 + 重新解析, REQ-023)",
+)
+async def move_project_entries(
+    project_id: str,
+    req: LibraryMoveRequest,
+    current_user_id: str = Depends(require_project_permission("doc", "delete")),
+    service: LibraryService = Depends(get_library_service),
+) -> dict:
+    """
+    把源知识库内的文件或整个文件夹迁移到目标知识库(知识库 = 网盘)
+    权限: 源库 doc:delete(移出 = 对源库成员删除) ∧ 目标库 doc:upload; 同名冲突 409 整体回滚
+    :param project_id: 源知识库ID
+    :param req: entry_ids / target_project_id / target_pid(可选, 空为目标库根文件夹)
+    :return: {moved_entries, moved_documents, documents: [{id, name, project_id, parse_status}], parse_warning}
+    """
+    await enforce_project_permission(current_user_id, req.target_project_id, "doc", "upload")
+    result = await service.move_entries(
+        project_id, req.entry_ids, req.target_project_id,
+        target_pid=req.target_pid, owner_user_id=current_user_id,
+    )
+    documents = result["documents"]
+    warning = await service.reparse(documents, current_user_id)
+    return {
+        "moved_entries": result["moved_entries"],
+        "moved_documents": len(documents),
+        "documents": [
+            {
+                "id": d.id,
+                "name": d.name,
+                "project_id": d.project_id,
+                "parse_status": d.parse_status,
+            }
+            for d in documents
+        ],
+        "parse_warning": warning,
+    }
 
 
 ######################################文档详情/进度/下载/编辑/删除/解析######################################

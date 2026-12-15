@@ -4,11 +4,16 @@
 - 契约: 与 local 完全一致(文件投放/读取/列举 + 脚本或命令执行), 由 manager 在远端不可用时
   显式回退 local
 - SDK 版本: e2b Python SDK v2(`AsyncSandbox`), 见 FEAT-SANDBOX-001 定案 W-28
+- 模板: 官方 `code-interpreter-v1`(python3.13 + openpyxl/pandas/opencv 等常用库 + node/npm + zip/unzip);
+  旧名 `code-interpreter` 在当前 E2B 基础设施下已 404
+- 技能包 node 依赖(pptxgenjs/docx, 同 temp_source/package.json 版本): 会话打开时在工作区外
+  一次性 npm install, 执行时经 NODE_PATH 注入; 安装失败只告警, python/bash 仍可用
 - 超时: 所有远端调用统一 wait_for 包裹, 含创建/上传/执行; 会话销毁在 close()
 """
 
 import asyncio
 import importlib.util
+import logging
 import os
 from time import monotonic
 
@@ -23,11 +28,17 @@ from module_sandbox.service.base import (
     to_bytes,
 )
 
+logger = logging.getLogger(__name__)
+
 _ENTRY_FILES = {"python": "_codebiu_entry.py", "bash": "_codebiu_entry.sh", "node": "_codebiu_entry.js"}
 _INPUT_FILE = "_codebiu_input.json"
 _INTERPRETERS = {"python": "python3", "bash": "bash", "node": "node"}
 _WORKSPACE = "/tmp/codebiu_ws"
 _CALL_MARGIN_S = 30  # 单次 SDK 调用的额外等待余量
+#: 技能包 node 依赖安装目录(工作区外, 不进产物清单与文件列表)
+_NODE_HOME = "/tmp/codebiu_node"
+#: 与 temp_source/package.json 同版本(local 后端经 NODE_PATH 指向预装目录解析同一组包)
+_NODE_PACKAGES = ("pptxgenjs@4.0.1", "docx@9.16.2")
 
 
 class E2BBackend(SandboxBackend):
@@ -37,13 +48,14 @@ class E2BBackend(SandboxBackend):
     supports_files = True
 
     def __init__(
-        self, *, api_key: str = "", domain: str = "", template: str = "code-interpreter", live_timeout_s: int = 600
+        self, *, api_key: str = "", domain: str = "", template: str = "code-interpreter-v1", live_timeout_s: int = 600
     ) -> None:
         self._api_key = (api_key or "").strip() or os.environ.get("E2B_API_KEY", "").strip()
         self._domain = (domain or "").strip()
-        self._template = (template or "code-interpreter").strip()
+        self._template = (template or "").strip() or "code-interpreter-v1"
         self._live_timeout_s = max(int(live_timeout_s), 60)
         self._sbx = None
+        self._node_path: str | None = None  # npm install 成功后的 node_modules 目录
 
     # ############################## 生命周期 ##############################
     def available(self) -> tuple[bool, str]:
@@ -72,6 +84,31 @@ class E2BBackend(SandboxBackend):
         except Exception as e:  # noqa: BLE001 - SDK 网络/凭据/模板异常统一归沙箱不可用
             raise SandboxError(f"E2B 沙箱创建失败: {type(e).__name__}: {e}") from e
         await self._call("mkdir", self._sbx.commands.run(f"mkdir -p {_WORKSPACE}"))
+        await self._prepare_node_modules()
+
+    async def _prepare_node_modules(self) -> None:
+        """技能包 node 依赖(pptxgenjs/docx)装到工作区外, 执行时经 NODE_PATH 供 node 脚本解析
+
+        与 local 后端的 temp_source/node_modules 对齐同一组包版本; 自定义模板已预装时按目录存在跳过。
+        安装失败只告警(python/bash 不受影响), node 技能脚本执行时会以 "Cannot find module" 显式失败。
+        """
+        first = _NODE_PACKAGES[0].split("@", 1)[0]
+        command = (
+            f"command -v npm >/dev/null 2>&1 || exit 3; "
+            f"[ -d {_NODE_HOME}/node_modules/{first} ] && exit 0; "
+            f"mkdir -p {_NODE_HOME} && cd {_NODE_HOME} && "
+            f"npm install --no-audit --no-fund --no-package-lock --loglevel=error {' '.join(_NODE_PACKAGES)}"
+        )
+        try:
+            # SDK 对非零退出码抛 CommandExitException(含 stderr), 由 _call 统一转 SandboxError
+            await self._call("安装技能包 node 依赖", self._sbx.commands.run(command, timeout=int(self._live_timeout_s)))
+        except SandboxError as e:  # npm 缺失 / 安装失败: 只影响 node 技能脚本, 不阻断沙箱
+            logger.warning("E2B 技能包 node 依赖安装失败(模板 %s): %s", self._template, e)
+            return
+        self._node_path = f"{_NODE_HOME}/node_modules"
+
+    def _envs(self) -> dict[str, str] | None:
+        return {"NODE_PATH": self._node_path} if self._node_path else None
 
     async def close(self) -> None:
         sbx, self._sbx = self._sbx, None
@@ -116,8 +153,9 @@ class E2BBackend(SandboxBackend):
     async def read_file(self, path: str) -> bytes:
         sbx = self._require()
         safe = safe_relpath(path)
-        data = await self._call(f"读取 {safe}", sbx.files.read(f"{_WORKSPACE}/{safe}"))
-        return data if isinstance(data, bytes) else str(data).encode("utf-8")
+        # SDK v2 默认 format="text"(二进制经 UTF-8 解码即损坏), 产物回读/下载必须按字节读
+        data = await self._call(f"读取 {safe}", sbx.files.read(f"{_WORKSPACE}/{safe}", format="bytes"))
+        return bytes(data)
 
     async def list_files(self) -> list[FileInfo]:
         sbx = self._require()
@@ -162,7 +200,9 @@ class E2BBackend(SandboxBackend):
         started = monotonic()
         result = await self._call(
             "执行",
-            sbx.commands.run(f"cd {_WORKSPACE} && {command}", timeout=int(request.timeout_s)),
+            sbx.commands.run(
+                f"cd {_WORKSPACE} && {command}", timeout=int(request.timeout_s), envs=self._envs()
+            ),
             timeout_s=request.timeout_s + _CALL_MARGIN_S,
         )
         stdout = str(getattr(result, "stdout", "") or "")

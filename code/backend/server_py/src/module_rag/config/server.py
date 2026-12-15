@@ -91,6 +91,11 @@ async def ensure_project_temp_kb_unique_index():
             text("CREATE UNIQUE INDEX IF NOT EXISTS uq_project_temp_kb "
                  "ON project (created_by) WHERE kb_category = 'temp'")
         )
+        # 默认博客知识库唯一性: 每用户至多一个 blog 分类知识库(博客正文首次落库时自动创建)
+        await conn.execute(
+            text("CREATE UNIQUE INDEX IF NOT EXISTS uq_project_blog_kb "
+                 "ON project (created_by) WHERE kb_category = 'blog'")
+        )
 
 
 @register_init_hook

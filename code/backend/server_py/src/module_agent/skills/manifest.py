@@ -143,6 +143,14 @@ class SkillManifest(BaseModel):
     cancel: bool = Field(default=False, description="是否支持取消")
     side_effects: str = Field(default=SideEffect.READ.value, description="副作用声明")
     agent_callable: bool = Field(default=True, description="是否暴露给 ai_agent tool-calling")
+
+    @property
+    def parallel_safe(self) -> bool:
+        """只读/无副作用 Skill 可在同一轮内与其他只读 Skill 并行执行(REQ-019 批次 7)
+
+        write/external(写文件、发外部请求)保持串行, 保证模型给出的调用顺序与副作用次序一致。
+        """
+        return self.side_effects in (SideEffect.NONE.value, SideEffect.READ.value)
     requires_features: list[str] = Field(
         default_factory=list,
         description="运行特性门控(条件注册用, REQ-019 §5.1): web=联网可用 / sandbox=沙箱就绪 / "

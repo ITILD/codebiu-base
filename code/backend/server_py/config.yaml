@@ -132,7 +132,10 @@ token:
 #   fallback_to_local 回退 local(结果 meta / 启动日志 / 对话 STATUS 显式标注, 不静默换后端)
 # 本地执行全程异步(文件承载 stdin/stdout + 进程组硬杀 + 输出封顶 + 并发上限), 不阻塞事件循环
 # 可选依赖不进主依赖锁(uv sync --frozen 基线零新增): 用 E2B 时再装包
+# 模板: 官方 code-interpreter-v1(python 常用库 + node/npm + zip; 旧名 code-interpreter 已 404);
+#   技能包 node 依赖(pptxgenjs/docx)由 e2b 后端在会话打开时自动 npm install 到工作区外并经 NODE_PATH 注入
 # 密钥管理: e2b.api_key 真实值放 config.dev.yaml 的 sandbox.e2b.api_key 或 CODEBIU_SANDBOX__E2B__API_KEY, 严禁入本文件
+# 注意: 本组首启入库后以 系统管理→通用配置页 为准(改 yaml 不覆盖已有行), 改模板/密钥需同步配置页
 sandbox:
   backend: e2b
   fallback_to_local: true
@@ -142,7 +145,7 @@ sandbox:
   e2b:
     api_key: ''
     domain: ''
-    template: code-interpreter
+    template: code-interpreter-v1
     timeout_s: 120
 
 # 默认公共模型种子: 基线不启用(reset_model=false); 多模型列表示例见 config.dev.yaml

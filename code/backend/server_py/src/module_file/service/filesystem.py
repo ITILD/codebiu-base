@@ -376,6 +376,84 @@ class FileService:
             )
         return await self.file_entry_dao.get(entry_id, session)
 
+    @DaoRel
+    async def list_subtree_ids(
+        self, entry_id: str, session: AsyncSession | None = None
+    ) -> list[str]:
+        """
+        获取条目及其全部子孙条目ID(目录=整棵子树, 文件=仅自身)
+        供业务模块在条目移动/重命名后按子树同步归属与索引(REQ-023), 只读不改动
+        :param entry_id: 条目ID
+        :return: 有效条目ID列表(含自身)
+        :raises NotFoundError: 条目不存在或已被删除
+        """
+        entry = await self.file_entry_dao.get(entry_id, session)
+        if not entry or not entry.is_active:
+            raise NotFoundError("条目不存在或已被删除")
+        if not entry.is_directory:
+            return [entry.id]
+        return await self.file_entry_dao.get_subtree_ids(entry.id, session)
+
+    @DaoRel
+    async def replace_entry_content(
+        self,
+        entry_id: str,
+        content: bytes,
+        *,
+        expected_hash: str | None = None,
+        session: AsyncSession | None = None,
+    ) -> FileEntry:
+        """
+        整体替换文件条目内容(条目ID/名称/路径不变; REQ-021 §3 定义, REQ-023 落地)
+        新内容哈希去重 → 新内容引用+1 → 旧内容引用-1(归零自动清理物理文件) → 条目元数据更新
+        :param entry_id: 文件条目ID(目录不允许)
+        :param content: 新内容字节
+        :param expected_hash: 可选并发防护: 与当前 content_hash 不一致时抛 ConflictError
+        :return: 更新后的条目
+        :raises NotFoundError: 条目不存在或已被删除
+        :raises ValueError: 条目是目录 / 内容为空或超限 / 类型不允许
+        :raises ConflictError: 哈希不匹配(已被并发修改)
+        """
+        entry = await self.file_entry_dao.get(entry_id, session)
+        if not entry or not entry.is_active:
+            raise NotFoundError("条目不存在或已被删除")
+        self._ensure_module_writable(entry)
+        if entry.is_directory:
+            raise ValueError("目录条目不能替换内容")
+        if expected_hash and entry.content_hash != expected_hash:
+            raise ConflictError("文件已被其他操作修改, 请刷新后重试")
+        if not content:
+            raise ValueError("文件内容不能为空")
+        if len(content) > fs_conf.storage_config.max_size_bytes:
+            raise ValueError(
+                f"文件大小超过直传限制: {fs_conf.storage_config.max_size}MB"
+            )
+        mime_type = (
+            entry.mime_type or self._guess_mime(entry.name) or "application/octet-stream"
+        )
+        if not fs_conf.storage_config.is_mime_allowed(mime_type):
+            raise ValueError(f"不支持的文件类型: {mime_type}")
+        meta = await self.upload_content_bytes(content, entry.name, session)
+        if meta["content_hash"] == entry.content_hash:
+            return entry
+        # 新内容引用+1(状态置 SUCCESS), 旧内容引用-1(归零时清理物理文件与内容记录)
+        await self.file_content_dao.ref_count_change(meta["content_hash"], 1, session)
+        await self._release_content(entry.content_hash, session)
+        await self.file_entry_dao.update(
+            entry_id,
+            FileEntryUpdate(
+                content_hash=meta["content_hash"],
+                file_size_bytes=meta["file_size_bytes"],
+                mime_type=mime_type,
+            ),
+            session,
+        )
+        logger.info(
+            f"条目内容已替换: {entry.logical_path} "
+            f"({entry.content_hash} -> {meta['content_hash']})"
+        )
+        return await self.file_entry_dao.get(entry_id, session)
+
     async def get_file_entry(self, id: str) -> FileEntry | None:
         """
         获取文件或目录信息

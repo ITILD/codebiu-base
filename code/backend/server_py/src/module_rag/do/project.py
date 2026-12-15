@@ -7,17 +7,24 @@ from datetime import datetime, timezone
 
 
 class KbCategory(str, Enum):
-    """知识库分类枚举(个人/项目/公司/临时)"""
+    """知识库分类枚举(个人/项目/公司/临时/博客)"""
     PERSONAL = "personal"
     PROJECT = "project"
     COMPANY = "company"
     # 问答附件临时库: 系统按用户自动创建维护(每用户至多一个), 不允许手动新建
     TEMP = "temp"
+    # 默认博客知识库: 系统按用户自动创建维护(每用户至多一个, 博客正文 .md 落此), 不允许手动新建/切换/删除
+    BLOG = "blog"
 
     @classmethod
     def values(cls) -> tuple[str, ...]:
         """返回全部分类值的元组(用于描述文案与校验)"""
         return tuple(member.value for member in cls)
+
+    @classmethod
+    def is_system(cls, category: str | None) -> bool:
+        """是否系统托管分类(每用户至多一个, 不允许手工新建/切换/删除)"""
+        return category in (cls.BLOG.value,)
 
 
 class ProjectBase(SQLModel):

@@ -9,6 +9,8 @@ enum KbCategory {
   PROJECT = 'project',
   COMPANY = 'company',
   TEMP = 'temp',
+  /** 默认博客知识库(系统按用户自动维护, 博客正文 .md 落此, 不可手工新建/切换/删除, REQ-023) */
+  BLOG = 'blog',
 }
 
 // 项目级角色
@@ -298,17 +300,18 @@ export type {
   ConversationSummary,
 };
 
-// 知识库分类显示配置(temp 为系统自动创建, 不在新建/编辑可选列表中)
+// 知识库分类显示配置(temp / blog 为系统自动创建, 不在新建/编辑可选列表中)
 const kbCategoryOptions = [
   { label: '个人知识库', value: KbCategory.PERSONAL },
   { label: '项目知识库', value: KbCategory.PROJECT },
   { label: '公司知识库', value: KbCategory.COMPANY },
   { label: '临时知识库', value: KbCategory.TEMP },
+  { label: '博客知识库', value: KbCategory.BLOG },
 ];
 
-/** 可手动新建/切换的分类选项(排除系统托管的 temp) */
+/** 可手动新建/切换的分类选项(排除系统托管的 temp / blog) */
 const kbCategorySelectable = kbCategoryOptions.filter(
-  (o) => o.value !== KbCategory.TEMP
+  (o) => o.value !== KbCategory.TEMP && o.value !== KbCategory.BLOG
 );
 
 // 项目角色显示配置

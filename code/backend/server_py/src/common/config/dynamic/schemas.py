@@ -237,7 +237,10 @@ class E2BSandboxSettings(SettingsGroup):
 
     api_key: str = Field("", title="API Key", description="https://e2b.dev 注册获取; 为空则该后端不可用")
     domain: str = Field("", title="Domain", description="自托管/区域接入点域名; 为空使用官方云")
-    template: str = Field("code-interpreter", title="沙箱模板")
+    template: str = Field(
+        "code-interpreter-v1", title="沙箱模板",
+        description="官方 code-interpreter-v1(python 常用库 + node/npm + zip); 旧名 code-interpreter 已下线(404)",
+    )
     timeout_s: int = Field(
         120, ge=10, le=900, title="远端等待上限(秒)", description="含创建/上传/执行的单次总等待, 超时销毁沙箱"
     )
